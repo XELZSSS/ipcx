@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>IPCX</title>
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="./icon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#F0F0F0" media="(prefers-color-scheme: light)" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        var root = document.documentElement;
+        root.lang = localStorage.getItem('ipcx-locale') === 'en' ? 'en' : 'zh-CN';
+        if (localStorage.getItem('ipcx-theme') !== 'light') root.classList.add('dark');
+        var accents = {
+          cyan: ['14 116 144', '34 211 238'],
+          indigo: ['67 56 202', '129 140 248'],
+          violet: ['109 40 217', '167 139 250'],
+          magenta: ['190 24 93', '244 114 182'],
+          moss: ['11 132 84', '62 220 136'],
+          graphite: ['51 65 85', '148 163 184'],
+        };
+        var accent = accents[localStorage.getItem('ipcx-accent') || 'moss'];
+        if (accent) {
+          root.style.setProperty('--accent-light', accent[0]);
+          root.style.setProperty('--accent-dark', accent[1]);
+        }
+      })();
+    </script>
+  </head>
+  <body class="bg-canvas font-sans text-ink antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

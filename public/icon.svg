@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="IPCX">
+  <style>
+    .bg { fill: #121212; }
+    .cell { stroke: #ededed; }
+    .mark { fill: #3de08a; }
+
+    @media (prefers-color-scheme: light) {
+      .bg { fill: #f0f0f0; }
+      .cell { stroke: #171717; }
+      .mark { fill: #0d8a58; }
+    }
+  </style>
+
+  <rect class="bg" width="32" height="32" />
+
+  <g class="cell" fill="none" stroke-width="1.6">
+    <rect x="5.5" y="5.5" width="9" height="9" />
+    <rect x="17.5" y="5.5" width="9" height="9" />
+    <rect x="5.5" y="17.5" width="9" height="9" />
+  </g>
+
+  <rect class="mark" x="17.5" y="17.5" width="9" height="9" />
+</svg>
