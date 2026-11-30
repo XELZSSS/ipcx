@@ -1,25 +1,30 @@
 import { elapsed, json, stat } from './upstream.js';
 
 const KIND = { left: 'upstream', right: 'downstream', mutual: 'peer' };
+const EMPTY_PEERS = { peers: [], counts: {} };
+
+async function readRpki(asn, prefix) {
+  try {
+    const { data } = await json(stat('rpki-validation', `AS${asn}`, `&prefix=${encodeURIComponent(prefix)}`), { timeout: 6000 });
+    return {
+      status: data.status || 'unknown',
+      validator: data.validator || '',
+      roas: (data.validating_roas || []).map((roa) => `AS${roa.origin} ${roa.prefix} ≤/${roa.max_length}`),
+    };
+  } catch (error) {
+    return { status: 'unknown', error: error.message, roas: [] };
+  }
+}
 
 export async function fetchRouting(ip) {
   const started = performance.now();
   try {
-    const { data } = await json(stat('prefix-overview', ip), { timeout: 8000 });
+    const { data } = await json(stat('prefix-overview', ip), { timeout: 7000 });
     const asn = data.asns?.[0]?.asn;
-    let rpki = null;
-    if (data.resource && asn) {
-      try {
-        const { data: validation } = await json(stat('rpki-validation', `AS${asn}`, `&prefix=${encodeURIComponent(data.resource)}`), { timeout: 7000 });
-        rpki = {
-          status: validation.status || 'unknown',
-          validator: validation.validator || '',
-          roas: (validation.validating_roas || []).map((roa) => `AS${roa.origin} ${roa.prefix} ≤/${roa.max_length}`),
-        };
-      } catch (error) {
-        rpki = { status: 'unknown', error: error.message, roas: [] };
-      }
-    }
+    const [rpki, neighbours] = await Promise.all([
+      data.resource && asn ? readRpki(asn, data.resource) : null,
+      asn ? fetchNeighbours(`AS${asn}`) : EMPTY_PEERS,
+    ]);
     return {
       ms: elapsed(started),
       prefix: data.resource,
@@ -28,9 +33,10 @@ export async function fetchRouting(ip) {
       block: data.block || null,
       related: data.related_prefixes || [],
       rpki,
+      neighbours,
     };
   } catch (error) {
-    return { error: error.message };
+    return { error: error.message, neighbours: EMPTY_PEERS };
   }
 }
 

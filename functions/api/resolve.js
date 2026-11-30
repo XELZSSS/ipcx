@@ -1,9 +1,9 @@
 import { resolveDomain } from '../_lib/dns.js';
-import { param, reply } from '../_lib/http.js';
+import { cached, param, reply } from '../_lib/http.js';
 import { isDomain } from '../../shared/format.js';
 
-export async function onRequestGet({ request }) {
-  const domain = param(request, 'domain').toLowerCase();
+export async function onRequestGet(context) {
+  const domain = param(context.request, 'domain').toLowerCase();
   if (!isDomain(domain)) return reply({ error: 'invalid_domain' }, 400);
-  return reply(await resolveDomain(domain), 200, 'public, max-age=60');
+  return cached(context, 60, () => resolveDomain(domain));
 }

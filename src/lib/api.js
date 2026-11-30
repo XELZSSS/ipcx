@@ -1,7 +1,12 @@
 const get = async (path) => {
-  const response = await fetch(path, { headers: { accept: 'application/json' }, cache: 'no-store' });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+  const response = await fetch(path, {
+    headers: { accept: 'application/json' },
+    cache: 'no-store',
+    signal: AbortSignal.timeout(30000),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.error || `HTTP ${response.status}`);
+  if (!data) throw new Error(`HTTP ${response.status}`);
   return data;
 };
 

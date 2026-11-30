@@ -1,16 +1,18 @@
 import { fetchBlacklists } from '../_lib/dns.js';
-import { ipParam, reply } from '../_lib/http.js';
+import { cached, ipParam, reply } from '../_lib/http.js';
 import { fetchFfraud, fetchIpQuery, fetchStopForumSpam, fetchTor } from '../_lib/threat.js';
 
-export async function onRequestGet({ request }) {
-  const ip = ipParam(request);
+export async function onRequestGet(context) {
+  const ip = ipParam(context.request);
   if (!ip) return reply({ error: 'invalid_ip' }, 400);
-  const [tor, ipquery, ffraud, sfs, blacklists] = await Promise.all([
-    fetchTor(ip),
-    fetchIpQuery(ip),
-    fetchFfraud(ip),
-    fetchStopForumSpam(ip),
-    fetchBlacklists(ip),
-  ]);
-  return reply({ tor, ipquery, ffraud, sfs, blacklists }, 200, 'public, max-age=60');
+  return cached(context, 60, async () => {
+    const [tor, ipquery, ffraud, sfs, blacklists] = await Promise.all([
+      fetchTor(ip),
+      fetchIpQuery(ip),
+      fetchFfraud(ip),
+      fetchStopForumSpam(ip),
+      fetchBlacklists(ip),
+    ]);
+    return { tor, ipquery, ffraud, sfs, blacklists };
+  });
 }

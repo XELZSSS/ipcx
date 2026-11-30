@@ -2,8 +2,18 @@ import { DNS_RESOLVERS, DNSBL_ZONES } from '../../shared/config.js';
 import { isV6, normalizeIp, reverseName } from '../../shared/format.js';
 import { elapsed, json } from './upstream.js';
 
+const DNSBL_BATCH = 3;
+
 const answersOf = (data, type) =>
   (data.Answer || []).filter((answer) => answer.type === type).map((answer) => String(answer.data).replace(/\.$/, ''));
+
+async function inBatches(items, size, run) {
+  const output = [];
+  for (let index = 0; index < items.length; index += size) {
+    output.push(...(await Promise.all(items.slice(index, index + size).map(run))));
+  }
+  return output;
+}
 
 export async function fetchPtr(ip) {
   const name = reverseName(ip);
@@ -58,17 +68,15 @@ export async function fetchBlacklists(ip) {
   if (isV6(ip)) return { supported: false, zones: [], listed: [] };
   const reversed = ip.split('.').reverse().join('.');
   const started = performance.now();
-  const zones = await Promise.all(
-    DNSBL_ZONES.map(async (zone) => {
-      try {
-        const data = await json(`https://dns.google/resolve?name=${reversed}.${zone.host}&type=A`);
-        const codes = (data.Answer || []).map((answer) => answer.data).filter((value) => value.startsWith('127.'));
-        return { ...zone, listed: codes.length > 0, codes };
-      } catch (error) {
-        return { ...zone, listed: false, codes: [], error: error.message };
-      }
-    }),
-  );
+  const zones = await inBatches(DNSBL_ZONES, DNSBL_BATCH, async (zone) => {
+    try {
+      const data = await json(`https://dns.google/resolve?name=${reversed}.${zone.host}&type=A`, { timeout: 4000, attempts: 2 });
+      const codes = (data.Answer || []).map((answer) => answer.data).filter((value) => value.startsWith('127.'));
+      return { ...zone, listed: codes.length > 0, codes };
+    } catch (error) {
+      return { ...zone, listed: false, codes: [], error: error.message };
+    }
+  });
   return {
     supported: true,
     ms: elapsed(started),

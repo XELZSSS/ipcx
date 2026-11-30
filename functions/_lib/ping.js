@@ -15,6 +15,7 @@ export async function createPing(ip) {
       locations: GLOBALPING_COUNTRIES.map((country) => ({ country })),
     }),
     cacheTtl: 0,
+    attempts: 1,
   });
   return { id: created.id };
 }

@@ -65,7 +65,8 @@ Bad input returns 400 with a code — `invalid_ip`, `invalid_domain`, `invalid_a
 ## How it works
 
 - **Edge only** — every third-party call runs inside Pages Functions with 5–15 s timeouts and a 60 s edge cache; errors come back as fields, so one dead upstream never kills a scan
-- **Subrequest budget** — 50 per request is the ceiling; `/api/dns` uses 17 and `/api/threat` 16, the rest four or fewer
+- **Retries and clean cache** — 429, 5xx and network failures retry three times inside a 9 s window; only payloads without an `error` field enter the 60 s edge cache, so a throttled lookup is never served from cache
+- **Subrequest budget** — 50 per request is the Free-plan ceiling; `/api/dns` uses 17 and `/api/threat` 16, the rest four or fewer, and retries keep the worst case at 39 and 36
   Globalping is split into create and poll, advanced every 1.5 s for up to 30 s
 - **Sources** — geo from ipinfo.io, ipapi.is, iplocation.net and ip2location.io; registry and routing from RIPE stat plus RDAP across five RIRs; DNS from Cloudflare, Google and AliDNS DoH with 12 DNSBL zones; threat from Onionoo, IPQuery, FFRaud and StopForumSpam
   Every endpoint lives in `shared/config.js`

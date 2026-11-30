@@ -65,7 +65,8 @@ Markdown / JSON 导出与保存快照都在顶部栏
 ## 工作原理
 
 - **只在边缘发起请求** —— 第三方调用全部在 Pages Functions 内完成，5–15 秒超时、60 秒边缘缓存；错误以字段返回，单个上游挂掉不影响整次扫描
-- **子请求预算** —— 单请求上限 50 个：`/api/dns` 用 17 个、`/api/threat` 用 16 个，其余四个以内
+- **重试与干净缓存** —— 429、5xx 与网络错误在 9 秒窗口内最多重试三次；只有不含 `error` 字段的结果才写入 60 秒边缘缓存，被限流的响应不会被缓存复用
+- **子请求预算** —— 单请求上限 50 个（免费版）：`/api/dns` 用 17 个、`/api/threat` 用 16 个，其余四个以内；计入重试后最坏 39 与 36 个
   Globalping 拆成创建与轮询，每 1.5 秒推进，最长 30 秒
 - **数据源** —— 地理来自 ipinfo.io、ipapi.is、iplocation.net、ip2location.io；注册与路由来自 RIPE stat 加五家 RIR 的 RDAP；DNS 用 Cloudflare、Google、AliDNS 三家 DoH 加 12 个 DNSBL；威胁来自 Onionoo、IPQuery、FFRaud、StopForumSpam
   所有端点声明在 `shared/config.js`

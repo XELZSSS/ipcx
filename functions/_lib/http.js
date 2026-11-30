@@ -12,3 +12,15 @@ export function ipParam(request) {
   const ip = param(request, 'ip').toLowerCase();
   return isValidIp(ip) ? ip : '';
 }
+
+export async function cached(context, ttl, load) {
+  const store = globalThis.caches?.default;
+  const key = new URL(context.request.url).toString();
+  const hit = store && (await store.match(key));
+  if (hit) return hit;
+
+  const body = await load();
+  const response = reply(body, 200, `public, max-age=${ttl}`);
+  if (store && !JSON.stringify(body).includes('"error"')) context.waitUntil(store.put(key, response.clone()));
+  return response;
+}

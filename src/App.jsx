@@ -86,6 +86,15 @@ const SPLIT = 'grid gap-3 lg:grid-cols-3';
 const PAIR = 'grid gap-3 lg:grid-cols-2';
 const WIDE = 'lg:col-span-2';
 
+const retryOnce = async (job) => {
+  try {
+    return await job();
+  } catch (_) {
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    return job();
+  }
+};
+
 export default function App() {
   const [locale, setLocale] = useState(() => localStorage.getItem('ipcx-locale') || DEFAULT_LOCALE);
   const [theme, setTheme] = useState(() => (document.documentElement.classList.contains('dark') ? 'dark' : 'light'));
@@ -190,7 +199,7 @@ export default function App() {
         setProbe({ state: 'running' });
         const started = performance.now();
         try {
-          const { id } = await createProbe(ip);
+          const { id } = await retryOnce(() => createProbe(ip));
           const deadline = Date.now() + 30000;
           while (Date.now() < deadline) {
             await new Promise((resolve) => setTimeout(resolve, 1500));
@@ -223,11 +232,11 @@ export default function App() {
 
       try {
         const groups = await Promise.allSettled([
-          fetchSources(ip).then(merge),
-          fetchRegistryData(ip).then(merge),
-          fetchRoutingData(ip).then(merge),
-          fetchThreatData(ip).then(merge),
-          fetchDnsData(ip).then(merge),
+          retryOnce(() => fetchSources(ip).then(merge)),
+          retryOnce(() => fetchRegistryData(ip).then(merge)),
+          retryOnce(() => fetchRoutingData(ip).then(merge)),
+          retryOnce(() => fetchThreatData(ip).then(merge)),
+          retryOnce(() => fetchDnsData(ip).then(merge)),
           probeWebRtc(self.current).then((webrtc) => merge({ webrtc })),
         ]);
         await latencyRun;
@@ -250,7 +259,7 @@ export default function App() {
     setTab('profile');
     window.history.replaceState({}, '', `?as=${encodeURIComponent(asn)}`);
     try {
-      setReport({ ...EMPTY, asn: await fetchAsnProfile(asn) });
+      setReport({ ...EMPTY, asn: await retryOnce(() => fetchAsnProfile(asn)) });
     } finally {
       setScanning(false);
       busy.current = false;

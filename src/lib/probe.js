@@ -50,8 +50,15 @@ const readIp = (probe, body) => {
   return String(probe.field.split('.').reduce((value, key) => (value == null ? value : value[key]), data) ?? '');
 };
 
-async function echo(probe) {
-  const started = performance.now();
+const twice = async (job) => {
+  try {
+    return await job();
+  } catch (_) {
+    return job();
+  }
+};
+
+async function once(probe) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
   try {
@@ -59,11 +66,18 @@ async function echo(probe) {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const ip = readIp(probe, await response.text());
     if (!isValidIp(ip)) throw new Error('unparsable echo');
-    return { ...probe, ip, ms: Math.round(performance.now() - started) };
-  } catch (error) {
-    return { ...probe, ms: Math.round(performance.now() - started), error: error.message };
+    return ip;
   } finally {
     clearTimeout(timer);
+  }
+}
+
+async function echo(probe) {
+  const started = performance.now();
+  try {
+    return { ...probe, ip: await twice(() => once(probe)), ms: Math.round(performance.now() - started) };
+  } catch (error) {
+    return { ...probe, ms: Math.round(performance.now() - started), error: error.message };
   }
 }
 
@@ -94,8 +108,11 @@ export async function probeEgress(selfIp) {
 
 export async function fetchDnsExit() {
   try {
-    const response = await fetch('https://edns.ip-api.com/json', { cache: 'no-store' });
-    const data = await response.json();
+    const data = await twice(async () => {
+      const response = await fetch('https://edns.ip-api.com/json', { cache: 'no-store' });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.json();
+    });
     return { ip: data.dns?.ip || '', geo: data.dns?.geo || '' };
   } catch (error) {
     return { ip: '', geo: '', error: error.message };

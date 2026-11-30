@@ -30,10 +30,10 @@ const RDAP_BASE = {
 export async function fetchRegistry(ip) {
   const started = performance.now();
   try {
-    const { data } = await json(stat('rir', ip), { timeout: 8000 });
+    const { data } = await json(stat('rir', ip), { timeout: 5000 });
     const rir = data.rirs[0]?.rir;
     if (!rir) return { error: 'rir_unassigned' };
-    const record = await json(`${RDAP_BASE[rir] || 'https://rdap.org/ip/'}${ip}`, { timeout: 9000 });
+    const record = await json(`${RDAP_BASE[rir] || 'https://rdap.org/ip/'}${ip}`, { timeout: 7000 });
     const contacts = walkEntities(record.entities);
     const eventDate = (action) => (record.events || []).find((event) => event.eventAction === action)?.eventDate || '';
     return {
