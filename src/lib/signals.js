@@ -246,7 +246,7 @@ export function buildSignals({ ip, identity, sources, registry, routing, tor, dn
         : egress.verdict === 'split'
           ? t('signal.egress.splitDetail', {
               baseline: egress.baseline,
-              rows: egress.diverted.map((row) => `${row.label} ${row.ip}`).join('、'),
+              rows: egress.diverted.map((row) => `${row.labelKey ? t(row.labelKey) : row.label} ${row.ip}`).join('、'),
             })
           : egress.verdict === 'single'
             ? t('signal.egress.sameDetail', { count: egress.observed, baseline: egress.baseline })

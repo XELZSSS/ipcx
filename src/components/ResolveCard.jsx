@@ -56,7 +56,7 @@ export default function ResolveCard({ dns, onCopy }) {
             </ul>
             <dl className="mt-3">
               <Row label={t('field.responseCode')} value={RCODE[dns.status] || `RCODE ${dns.status}`} />
-              <Row label={t('field.channel')} value="DoH · 1.1.1.1" />
+              <Row label={t('field.channel')} value={`DoH · ${dns.resolver || '--'}`} />
             </dl>
           </>
         )}

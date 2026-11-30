@@ -3,9 +3,18 @@ import { groups, isV4 } from '../../shared/format.js';
 const toLong = (ip) => ip.split('.').reduce((total, part) => ((total << 8) + Number(part)) >>> 0, 0);
 const toV4 = (value) => [24, 16, 8, 0].map((shift) => (value >>> shift) & 255).join('.');
 const toBig = (ip) => BigInt(`0x${groups(ip).map((group) => group.padStart(4, '0')).join('')}`);
+const trim = (group) => group.replace(/^0+(?=.)/, '');
 const toV6 = (value) => {
-  const hex = value.toString(16).padStart(32, '0');
-  return hex.match(/.{4}/g).join(':');
+  const hex = value.toString(16).padStart(32, '0').match(/.{4}/g);
+  let best = { at: -1, len: 1 };
+  hex.forEach((group, index) => {
+    if (group !== '0000') return;
+    let len = 0;
+    while (hex[index + len] === '0000') len += 1;
+    if (len > best.len) best = { at: index, len };
+  });
+  if (best.at === -1) return hex.map(trim).join(':');
+  return `${hex.slice(0, best.at).map(trim).join(':')}::${hex.slice(best.at + best.len).map(trim).join(':')}`;
 };
 
 function analyzeV4(address, bits) {

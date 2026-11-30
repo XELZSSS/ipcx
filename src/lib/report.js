@@ -31,7 +31,7 @@ export function toMarkdown({ identity, signals, score, report, t }) {
     lines.push('');
   }
   if (report.blacklists?.supported) {
-    lines.push('## DNSBL');
+    lines.push(`## ${t('report.dnsbl')}`);
     lines.push('');
     report.blacklists.zones.forEach((zone) =>
       lines.push(`- ${zone.label}: ${zone.error ? t('common.fail') : zone.listed ? `${zone.codes.join(', ')}` : t('blacklist.cleanItem')}`),

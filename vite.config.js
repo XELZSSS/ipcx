@@ -2,20 +2,13 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { isReserved, isValidIp } from './shared/format.js';
+import { isV4, isV6, isReserved } from './shared/format.js';
 
 const API_DIR = fileURLToPath(new URL('./functions/api/', import.meta.url));
 
-let egress = '';
-
-const clientAddress = async (req) => {
+const clientAddress = (req) => {
   const address = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
-  if (isValidIp(address) && !isReserved(address)) return address;
-  if (!egress) {
-    const response = await fetch('https://api.ipify.org?format=json');
-    egress = (await response.json()).ip;
-  }
-  return egress;
+  return (isV4(address) || isV6(address)) && !isReserved(address) ? address : '127.0.0.1';
 };
 
 function pagesFunctions() {
@@ -36,7 +29,7 @@ function pagesFunctions() {
           Object.entries(req.headers).forEach(([key, value]) => {
             if (value) headers.set(key, Array.isArray(value) ? value.join(', ') : value);
           });
-          headers.set('cf-connecting-ip', await clientAddress(req));
+          headers.set('cf-connecting-ip', clientAddress(req));
 
           const response = await (mod.onRequestGet || mod.onRequest)({
             request: new Request(url, { method: req.method, headers }),

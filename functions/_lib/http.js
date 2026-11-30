@@ -13,6 +13,11 @@ export function ipParam(request) {
   return isValidIp(ip) ? ip : '';
 }
 
+const failed = (value) =>
+  Array.isArray(value)
+    ? value.some(failed)
+    : Boolean(value) && typeof value === 'object' && ('error' in value ? Boolean(value.error) : Object.values(value).some(failed));
+
 export async function cached(context, ttl, load) {
   const store = globalThis.caches?.default;
   const key = new URL(context.request.url).toString();
@@ -21,6 +26,6 @@ export async function cached(context, ttl, load) {
 
   const body = await load();
   const response = reply(body, 200, `public, max-age=${ttl}`);
-  if (store && !JSON.stringify(body).includes('"error"')) context.waitUntil(store.put(key, response.clone()));
+  if (store && !failed(body)) context.waitUntil(store.put(key, response.clone()));
   return response;
 }

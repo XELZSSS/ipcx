@@ -222,8 +222,6 @@ export default function App() {
         if (scanToken.current === token) setEgress({ state: 'done', ...result, dnsExit });
       };
 
-      trackProbe();
-      trackEgress();
       const latencyRun = (async () => {
         for (const group of LATENCY_GROUPS) {
           await Promise.all(group.targets.map((target) => testTarget(target)));
@@ -238,8 +236,10 @@ export default function App() {
           retryOnce(() => fetchThreatData(ip).then(merge)),
           retryOnce(() => fetchDnsData(ip).then(merge)),
           probeWebRtc(self.current).then((webrtc) => merge({ webrtc })),
+          trackProbe(),
+          trackEgress(),
+          latencyRun,
         ]);
-        await latencyRun;
         const failed = groups.filter((item) => item.status === 'rejected').length;
         if (failed) pushToast(text.current('toast.partialFail', { count: failed }), 'danger');
       } finally {

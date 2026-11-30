@@ -128,9 +128,9 @@ export const EGRESS_PROBES = [
 ];
 
 export const DNS_RESOLVERS = [
-  { id: 'google', label: 'Google', endpoint: 'https://dns.google/resolve', accept: 'application/json' },
   { id: 'cloudflare', label: 'Cloudflare', endpoint: 'https://cloudflare-dns.com/dns-query', accept: 'application/dns-json' },
   { id: 'alidns', label: 'AliDNS', endpoint: 'https://dns.alidns.com/resolve', accept: 'application/json' },
+  { id: 'google', label: 'Google', endpoint: 'https://dns.google/resolve', accept: 'application/json' },
 ];
 
 export const DNSBL_ZONES = [
