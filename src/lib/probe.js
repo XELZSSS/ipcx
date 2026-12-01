@@ -1,5 +1,5 @@
 import { EGRESS_PROBES } from '../../shared/config.js';
-import { isLan, isValidIp } from '../../shared/format.js';
+import { isLan, isValidIp, isV6, normalizeIp } from '../../shared/format.js';
 
 const ICE_ADDRESS = /([0-9]{1,3}(\.[0-9]{1,3}){3}|[a-f0-9]{1,4}(:[a-f0-9]{1,4}){2,7}|[a-f0-9-]+\.local)/gi;
 
@@ -39,8 +39,13 @@ export async function probeWebRtc(selfIp) {
     connection?.close();
   }
 
-  const entries = [...peers].map(([ip, kind]) => ({ ip, kind }));
-  const leak = Boolean(selfIp) && entries.some((entry) => entry.kind === 'public' && entry.ip !== selfIp);
+  const baseline = normalizeIp(selfIp);
+  const entries = [...peers].map(([ip, kind]) => ({
+    ip,
+    kind,
+    own: kind === 'public' && Boolean(selfIp) && normalizeIp(ip) === baseline,
+  }));
+  const leak = Boolean(selfIp) && entries.some((entry) => entry.kind === 'public' && !entry.own && isV6(entry.ip) === isV6(selfIp));
   return { entries, leak, unsupported: false };
 }
 

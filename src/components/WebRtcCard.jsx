@@ -2,6 +2,7 @@ import { useT } from '../lib/lang.jsx';
 import { Body, Chip, Head, Panel, Skeleton } from './ui.jsx';
 
 const KIND = { public: 'danger', lan: 'warn', mdns: 'muted' };
+const toneOf = (entry) => (entry.own ? 'ok' : KIND[entry.kind]);
 
 export default function WebRtcCard({ webrtc }) {
   const t = useT();
@@ -32,7 +33,7 @@ export default function WebRtcCard({ webrtc }) {
         {(webrtc.entries || []).length ? (
           <div className="flex flex-wrap gap-1">
             {webrtc.entries.map((entry) => (
-              <Chip key={entry.ip} tone={KIND[entry.kind]}>
+              <Chip key={entry.ip} tone={toneOf(entry)}>
                 {entry.ip}
               </Chip>
             ))}
