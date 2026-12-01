@@ -21,14 +21,7 @@
         var root = document.documentElement;
         root.lang = localStorage.getItem('ipcx-locale') === 'en' ? 'en' : 'zh-CN';
         if (localStorage.getItem('ipcx-theme') !== 'light') root.classList.add('dark');
-        var accents = {
-          cyan: ['14 116 144', '34 211 238'],
-          indigo: ['67 56 202', '129 140 248'],
-          violet: ['109 40 217', '167 139 250'],
-          magenta: ['190 24 93', '244 114 182'],
-          moss: ['11 132 84', '62 220 136'],
-          graphite: ['51 65 85', '148 163 184'],
-        };
+        var accents = __ACCENT_TOKENS__;
         var accent = accents[localStorage.getItem('ipcx-accent') || 'moss'];
         if (accent) {
           root.style.setProperty('--accent-light', accent[0]);

@@ -1,44 +1,45 @@
-import { GLOBALPING_COUNTRIES } from '../../shared/config.js';
+import { GLOBALPING_COUNTRIES, GLOBALPING_URL } from '../../shared/config.js';
 import { json } from './upstream.js';
 
-const ENDPOINT = 'https://api.globalping.io/v1/measurements';
-
-export async function createPing(ip) {
-  const created = await json(ENDPOINT, {
+export async function createPing(target) {
+  const created = await json(GLOBALPING_URL, {
     timeout: 15000,
     method: 'POST',
     headers: { accept: 'application/json', 'content-type': 'application/json' },
     body: JSON.stringify({
       type: 'ping',
-      target: ip,
+      target,
       limit: GLOBALPING_COUNTRIES.length,
       locations: GLOBALPING_COUNTRIES.map((country) => ({ country })),
     }),
     cacheTtl: 0,
     attempts: 1,
   });
+  if (created.error) throw new Error(created.error.type || 'measurement_failed');
   return { id: created.id };
 }
 
 export async function readPing(id) {
-  const measurement = await json(`${ENDPOINT}/${id}`, { timeout: 10000, cacheTtl: 0 });
-  if (measurement.status !== 'finished') return { status: measurement.status };
-
-  const probes = (measurement.results || []).map(({ probe, result }) => ({
-    country: probe.country,
-    city: probe.city,
-    network: probe.network,
-    asn: `AS${probe.asn}`,
-    status: result.status,
-    avg: result.stats?.avg ?? null,
-    loss: result.stats?.loss ?? null,
+  const data = await json(`${GLOBALPING_URL}/${id}`, { timeout: 10000, cacheTtl: 0 });
+  if (data.status !== 'finished') return { status: data.status };
+  const probes = (data.results || []).map((probe) => ({
+    country: probe.probe?.country || '',
+    city: probe.probe?.city || '',
+    network: probe.probe?.network || '',
+    asn: probe.probe?.asn ? `AS${probe.probe.asn}` : '',
+    status: probe.result?.status || '',
+    ip: probe.result?.resolvedAddress || '',
+    avg: probe.result?.stats?.avg ?? null,
+    loss: probe.result?.stats?.loss ?? null,
   }));
-  const alive = probes.filter((probe) => probe.status === 'finished' && probe.avg != null);
-  const ordered = [...alive].sort((a, b) => a.avg - b.avg);
-
+  const alive = probes.filter((probe) => probe.avg != null);
+  const ordered = [...probes].sort((left, right) => (left.avg ?? 9999) - (right.avg ?? 9999));
+  const ips = [...new Set(ordered.map((probe) => probe.ip).filter(Boolean))];
   return {
     status: 'finished',
-    probes: [...probes].sort((a, b) => (a.avg ?? 9999) - (b.avg ?? 9999)),
+    probes: ordered,
+    ips,
+    split: ips.length > 1,
     reachable: alive.length,
     total: probes.length,
     fastest: ordered[0] || null,

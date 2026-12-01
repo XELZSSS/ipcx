@@ -10,7 +10,7 @@ const get = async (path) => {
   return data;
 };
 
-export const fetchSelfIp = async () => (await get('/api/ip')).ip;
+export const fetchSelf = () => get('/api/ip');
 
 export const fetchSources = (ip) => get(`/api/geo?ip=${encodeURIComponent(ip)}`);
 export const fetchRegistryData = (ip) => get(`/api/registry?ip=${encodeURIComponent(ip)}`);
@@ -21,5 +21,5 @@ export const fetchAsnProfile = (asn) => get(`/api/asn?asn=${encodeURIComponent(a
 export const resolveDomain = (domain) => get(`/api/resolve?domain=${encodeURIComponent(domain)}`);
 export const fetchRisk = (ip) => get(`/api/risk?ip=${encodeURIComponent(ip)}`);
 
-export const createProbe = (ip) => get(`/api/ping?ip=${encodeURIComponent(ip)}`);
+export const createProbe = (target) => get(`/api/ping?target=${encodeURIComponent(target)}`);
 export const readProbe = (id) => get(`/api/ping?id=${encodeURIComponent(id)}`);

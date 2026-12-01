@@ -1,8 +1,6 @@
-import { groups, isV4 } from '../../shared/format.js';
+import { groups, isV4, ipv4Long, ipv6Big } from '../../shared/format.js';
 
-const toLong = (ip) => ip.split('.').reduce((total, part) => ((total << 8) + Number(part)) >>> 0, 0);
 const toV4 = (value) => [24, 16, 8, 0].map((shift) => (value >>> shift) & 255).join('.');
-const toBig = (ip) => BigInt(`0x${groups(ip).map((group) => group.padStart(4, '0')).join('')}`);
 const trim = (group) => group.replace(/^0+(?=.)/, '');
 const toV6 = (value) => {
   const hex = value.toString(16).padStart(32, '0').match(/.{4}/g);
@@ -19,7 +17,7 @@ const toV6 = (value) => {
 
 function analyzeV4(address, bits) {
   const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
-  const network = (toLong(address) & mask) >>> 0;
+  const network = (ipv4Long(address) & mask) >>> 0;
   const broadcast = (network | (~mask >>> 0)) >>> 0;
   return {
     version: 'IPv4',
@@ -38,7 +36,7 @@ function analyzeV4(address, bits) {
 function analyzeV6(address, bits) {
   const full = (1n << 128n) - 1n;
   const mask = bits === 0 ? 0n : (full << BigInt(128 - bits)) & full;
-  const network = toBig(address) & mask;
+  const network = ipv6Big(address) & mask;
   const broadcast = network | (full ^ mask);
   return {
     version: 'IPv6',

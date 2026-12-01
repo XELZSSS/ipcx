@@ -1,23 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="IPCX">
   <style>
     .bg { fill: #121212; }
-    .cell { stroke: #ededed; }
-    .mark { fill: #3de08a; }
+    .line { fill: none; stroke: #ededed; }
+    .mark { fill: #3edc88; }
 
     @media (prefers-color-scheme: light) {
       .bg { fill: #f0f0f0; }
-      .cell { stroke: #171717; }
-      .mark { fill: #0d8a58; }
+      .line { stroke: #171717; }
+      .mark { fill: #0b8454; }
     }
   </style>
 
   <rect class="bg" width="32" height="32" />
 
-  <g class="cell" fill="none" stroke-width="1.6">
-    <rect x="5.5" y="5.5" width="9" height="9" />
-    <rect x="17.5" y="5.5" width="9" height="9" />
-    <rect x="5.5" y="17.5" width="9" height="9" />
+  <g class="line" stroke-linecap="round">
+    <circle cx="16" cy="16" r="9.4" stroke-width="2.2" />
+    <ellipse cx="16" cy="16" rx="4.4" ry="9.4" stroke-width="1.7" />
+    <path d="M6.6 16h18.8" stroke-width="1.7" />
   </g>
 
-  <rect class="mark" x="17.5" y="17.5" width="9" height="9" />
+  <circle class="mark" cx="16" cy="16" r="2.9" />
 </svg>

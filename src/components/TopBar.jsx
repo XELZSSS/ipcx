@@ -11,7 +11,6 @@ export default function TopBar({
   theme,
   onToggleTheme,
   onExport,
-  onHelp,
   canExport,
   accent,
   onAccentChange,
@@ -48,7 +47,7 @@ export default function TopBar({
   }, [palette, langMenu]);
 
   const action =
-    'inline-flex h-8 items-center justify-center border border-line px-2 font-mono text-label uppercase text-muted transition-colors hover:border-ink/40 hover:text-ink disabled:opacity-40';
+    'inline-flex h-9 w-9 items-center justify-center border border-line font-mono text-label uppercase text-muted transition-colors hover:border-ink/40 hover:text-ink disabled:opacity-40';
 
   return (
     <header className="shrink-0 border-b border-line bg-canvas pr-[var(--scrollbar,0px)]">
@@ -72,7 +71,7 @@ export default function TopBar({
           <button
             type="submit"
             disabled={scanning}
-            className="inline-flex h-9 shrink-0 items-center justify-center border border-accent bg-accent px-3 font-mono text-meta text-canvas transition-colors hover:bg-accent/85 disabled:opacity-40"
+            className="inline-flex h-9 shrink-0 items-center justify-center border border-accent bg-accent px-3.5 font-mono text-label uppercase text-canvas transition-colors hover:bg-accent/85 disabled:opacity-40"
           >
             {scanning ? t('topbar.searching') : t('topbar.search')}
           </button>
@@ -85,9 +84,6 @@ export default function TopBar({
           <button type="button" onClick={() => onExport('json')} disabled={!canExport} className={action} title={t('topbar.exportJson')}>
             JSON
           </button>
-          <button type="button" onClick={onHelp} className={action} aria-label={t('topbar.shortcuts')} title={t('topbar.shortcuts')}>
-            ?
-          </button>
 
           <div className="relative">
             <button
@@ -99,7 +95,7 @@ export default function TopBar({
               aria-label={t('locale.title')}
               aria-expanded={langMenu}
               title={t('locale.title')}
-              className="inline-flex h-8 items-center justify-center border border-line px-2 font-mono text-label uppercase text-muted transition-colors hover:border-ink/40 hover:text-ink"
+              className="inline-flex h-9 w-9 items-center justify-center border border-line font-mono text-label uppercase text-muted transition-colors hover:border-ink/40 hover:text-ink"
             >
               {locale.toUpperCase()}
             </button>
@@ -146,7 +142,7 @@ export default function TopBar({
               aria-label={t('accent.title')}
               aria-expanded={palette}
               title={t('accent.title')}
-              className="inline-flex h-8 w-8 items-center justify-center border border-line text-muted transition-colors hover:border-ink/40 hover:text-ink"
+              className="inline-flex h-9 w-9 items-center justify-center border border-line text-muted transition-colors hover:border-ink/40 hover:text-ink"
             >
               <span className="h-2.5 w-2.5" style={{ backgroundColor: 'rgb(var(--c-accent))' }} />
             </button>
@@ -192,7 +188,7 @@ export default function TopBar({
             onClick={onToggleTheme}
             aria-label={t('theme.toggle')}
             title={t('theme.toggle')}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center border border-line text-muted transition-colors hover:border-ink/40 hover:text-ink"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center border border-line text-muted transition-colors hover:border-ink/40 hover:text-ink"
           >
             {theme === 'dark' ? <SunIcon className="h-3.5 w-3.5" /> : <MoonIcon className="h-3.5 w-3.5" />}
           </button>
@@ -202,7 +198,7 @@ export default function TopBar({
             rel="noreferrer"
             aria-label={t('topbar.github')}
             title={t('topbar.github')}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center border border-line text-muted transition-colors hover:border-ink/40 hover:text-ink"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center border border-line text-muted transition-colors hover:border-ink/40 hover:text-ink"
           >
             <GithubIcon />
           </a>

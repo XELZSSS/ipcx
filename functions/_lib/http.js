@@ -24,7 +24,7 @@ export async function cached(context, ttl, load) {
   const hit = store && (await store.match(key));
   if (hit) return hit;
 
-  const body = await load();
+  const body = await load().catch((error) => ({ error: error.message || 'upstream_failed' }));
   const response = reply(body, 200, `public, max-age=${ttl}`);
   if (store && !failed(body)) context.waitUntil(store.put(key, response.clone()));
   return response;

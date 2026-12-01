@@ -45,11 +45,9 @@ export async function probeWebRtc(selfIp) {
 }
 
 const readIp = (probe, body) => {
-  if (probe.format === 'trace') return body.match(/^ip=([0-9a-fA-F:.]+)$/m)?.[1] || '';
   const data = JSON.parse(body);
   return String(probe.field.split('.').reduce((value, key) => (value == null ? value : value[key]), data) ?? '');
 };
-
 const twice = async (job) => {
   try {
     return await job();
@@ -87,9 +85,21 @@ async function selfEcho() {
     const response = await fetch('/api/ip', { cache: 'no-store' });
     const data = await response.json();
     if (!data.ip) throw new Error('no egress IP from /api/ip');
-    return { id: 'self', labelKey: 'egress.self', note: 'Pages Functions · CF-Connecting-IP', regionKey: 'egress.region.self', ip: data.ip, ms: Math.round(performance.now() - started) };
+    return {
+      id: 'self',
+      labelKey: 'egress.self',
+      note: [data.org, data.city].filter(Boolean).join(' · ') || 'Pages Functions · CF-Connecting-IP',
+      ip: data.ip,
+      ms: Math.round(performance.now() - started),
+    };
   } catch (error) {
-    return { id: 'self', labelKey: 'egress.self', note: 'Pages Functions', regionKey: 'egress.region.self', ms: Math.round(performance.now() - started), error: error.message };
+    return {
+      id: 'self',
+      labelKey: 'egress.self',
+      note: 'Pages Functions',
+      ms: Math.round(performance.now() - started),
+      error: error.message,
+    };
   }
 }
 
@@ -104,40 +114,4 @@ export async function probeEgress(selfIp) {
   const verdict = !observed.length ? 'invalid' : ips.length > 1 ? 'split' : 'single';
 
   return { self, probes, rows, ips, baseline, diverted, observed: observed.length, verdict };
-}
-
-export async function fetchDnsExit() {
-  try {
-    const data = await twice(async () => {
-      const response = await fetch('https://edns.ip-api.com/json', { cache: 'no-store' });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return response.json();
-    });
-    return { ip: data.dns?.ip || '', geo: data.dns?.geo || '' };
-  } catch (error) {
-    return { ip: '', geo: '', error: error.message };
-  }
-}
-
-async function sample(url) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
-  const started = performance.now();
-  try {
-    await fetch(`${url}?_=${Date.now()}${Math.random().toString(36).slice(2, 6)}`, {
-      mode: 'no-cors',
-      cache: 'no-store',
-      credentials: 'omit',
-      signal: controller.signal,
-    });
-  } finally {
-    clearTimeout(timer);
-  }
-  return Math.max(1, Math.round(performance.now() - started));
-}
-
-export async function measureLatency(url) {
-  const first = await sample(url);
-  if (first <= 250) return first;
-  return Math.min(first, await sample(url));
 }

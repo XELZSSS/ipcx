@@ -4,7 +4,7 @@ export default function ToastStack({ toasts }) {
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className={`border bg-panel px-3 py-2 font-mono text-meta leading-snug transition-opacity duration-150 ${
+          className={`border bg-panel px-3.5 py-2.5 font-mono text-body leading-snug transition-opacity duration-150 ${
             toast.tone === 'danger' ? 'border-danger/50 text-danger' : 'border-accent/50 text-ink'
           } ${toast.leaving ? 'opacity-0' : 'opacity-100'}`}
         >

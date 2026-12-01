@@ -1,84 +1,93 @@
-import { stripAsn } from '../../shared/format.js';
 import { elapsed, json } from './upstream.js';
+import { stripAsn } from '../../shared/format.js';
+
+const coords = (lat, lon) => {
+  const x = Number(lat);
+  const y = Number(lon);
+  return Number.isFinite(x) && Number.isFinite(y) ? `${x.toFixed(4)}, ${y.toFixed(4)}` : '';
+};
 
 const SOURCES = [
   {
-    id: 'ipinfo',
-    label: 'ipinfo.io',
-    async load(ip) {
-      const d = await json(`https://ipinfo.io/${ip}/json`);
+    id: 'ipwho',
+    label: 'ipwho.is',
+    load: (ip) => json(`https://ipwho.is/${ip}`, { cacheTtl: 3600 }),
+    read: (data) => {
+      if (!data.success) throw new Error(data.message || 'lookup_failed');
       return {
-        ip: d.ip,
-        countryCode: d.country,
-        city: d.city,
-        region: d.region,
-        asn: (d.org || '').split(' ')[0],
-        org: stripAsn(d.org),
-        hostname: d.hostname,
-        coords: d.loc,
-        anycast: d.anycast,
-        timezone: d.timezone,
+        ip: data.ip,
+        countryCode: data.country_code,
+        countryName: data.country,
+        region: data.region,
+        city: data.city,
+        asn: data.connection?.asn ? `AS${data.connection.asn}` : '',
+        org: data.connection?.org || data.connection?.isp || '',
+        coords: coords(data.latitude, data.longitude),
+        timezone: data.timezone?.id || '',
+        hostname: '',
       };
     },
   },
   {
-    id: 'ipapi',
-    label: 'ipapi.is',
-    async load(ip) {
-      const d = await json(`https://api.ipapi.is/?q=${ip}`);
-      return {
-        ip: d.ip,
-        countryCode: d.country_code,
-        countryName: d.country,
-        city: d.city,
-        region: d.region,
-        asn: (d.asn || '').split(' ')[0],
-        org: stripAsn(d.asn) || d.company,
-        hostname: d.hostname,
-        coords: d.lat != null ? `${Number(d.lat).toFixed(4)}, ${Number(d.lon).toFixed(4)}` : '',
-        reserved: d.is_bogon,
-        timezone: d.timezone,
-      };
-    },
+    id: 'ipsb',
+    label: 'ip.sb',
+    load: (ip) => json(`https://api.ip.sb/geoip/${ip}`, { cacheTtl: 3600 }),
+    read: (data) => ({
+      ip: data.ip,
+      countryCode: data.country_code,
+      countryName: data.country,
+      region: data.region,
+      city: data.city,
+      asn: data.asn ? `AS${data.asn}` : '',
+      org: data.asn_organization || data.organization || '',
+      coords: coords(data.latitude, data.longitude),
+      timezone: data.timezone || '',
+      hostname: '',
+    }),
   },
   {
-    id: 'iplocation',
-    label: 'iplocation.net',
-    async load(ip) {
-      const d = await json(`https://api.iplocation.net/?ip=${ip}`, { timeout: 5000 });
-      return { ip: d.ip, countryCode: d.country_code2, org: d.isp };
-    },
-  },
-  {
-    id: 'ip2location',
-    label: 'ip2location.io',
-    async load(ip) {
-      const d = await json(`https://api.ip2location.io/?ip=${encodeURIComponent(ip)}`, { timeout: 8000 });
-      if (d.error) throw new Error(d.error.error_message || 'upstream error');
+    id: 'geojs',
+    label: 'geojs.io',
+    load: (ip) => json(`https://get.geojs.io/v1/ip/geo/${ip}.json`, { cacheTtl: 3600 }),
+    read: (data) => {
+      if (!data.country_code) throw new Error('not_found');
       return {
-        ip: d.ip,
-        countryCode: d.country_code,
-        countryName: d.country_name,
-        city: d.city_name,
-        region: d.region_name,
-        asn: d.asn ? `AS${d.asn}` : '',
-        org: d.as,
-        coords: d.latitude != null ? `${Number(d.latitude).toFixed(4)}, ${Number(d.longitude).toFixed(4)}` : '',
+        ip: data.ip,
+        countryCode: data.country_code,
+        countryName: data.country,
+        region: '',
+        city: '',
+        asn: data.asn ? `AS${data.asn}` : '',
+        org: stripAsn(data.organization) || data.organization_name || '',
+        coords: coords(data.latitude, data.longitude),
+        timezone: data.timezone || '',
+        hostname: '',
       };
     },
   },
 ];
 
-export async function lookupSources(ip) {
-  return Promise.all(
+export const lookupSources = (ip) =>
+  Promise.all(
     SOURCES.map(async (source) => {
       const started = performance.now();
       try {
-        const data = await source.load(ip);
-        return { id: source.id, label: source.label, ms: elapsed(started), ...data };
+        return { id: source.id, label: source.label, ...source.read(await source.load(ip)), ms: elapsed(started) };
       } catch (error) {
         return { id: source.id, label: source.label, ms: elapsed(started), error: error.message };
       }
     }),
   );
+
+export async function lookupPrimary(ip) {
+  const started = performance.now();
+  let failure;
+  for (const source of SOURCES) {
+    try {
+      return { id: source.id, label: source.label, ...source.read(await source.load(ip)), ms: elapsed(started) };
+    } catch (error) {
+      failure = error;
+    }
+  }
+  return { id: 'ipwho', label: 'ipwho.is', ms: elapsed(started), error: failure?.message || 'lookup_failed' };
 }

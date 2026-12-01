@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { LATENCY_GROUPS } from '../shared/config.js';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_ACCENT, applyAccent, nextAccent } from './lib/theme.js';
 import { formatStamp, isAsn, isDomain, isReserved, isValidIp, setFormatLocale } from '../shared/format.js';
 import {
@@ -8,56 +7,52 @@ import {
   fetchDnsData,
   fetchRegistryData,
   fetchRoutingData,
-  fetchSelfIp,
+  fetchSelf,
   fetchSources,
   fetchThreatData,
   readProbe,
   resolveDomain,
 } from './lib/api.js';
-import { fetchDnsExit, measureLatency, probeEgress, probeWebRtc } from './lib/probe.js';
+import { probeEgress, probeWebRtc } from './lib/probe.js';
 import { buildIdentity, buildSignals, scoreSignals } from './lib/signals.js';
 import { download, toJson, toMarkdown } from './lib/report.js';
 import { buildFacts, loadSnapshots, removeSnapshot, saveSnapshot } from './lib/store.js';
 import { DEFAULT_LOCALE, localeTag, translator } from './lib/i18n.js';
 import { I18nContext } from './lib/lang.jsx';
 import AsnCard from './components/AsnCard.jsx';
-import BlacklistCard from './components/BlacklistCard.jsx';
-import DataSourcePanel from './components/DataSourcePanel.jsx';
 import DnsCompareCard from './components/DnsCompareCard.jsx';
+import EgressCard from './components/EgressCard.jsx';
 import GlobalProbeCard from './components/GlobalProbeCard.jsx';
 import HistoryPanel from './components/HistoryPanel.jsx';
 import IdentityHero from './components/IdentityHero.jsx';
-import LatencyTape from './components/LatencyTape.jsx';
+import ListsCard from './components/ListsCard.jsx';
 import RegistryCard from './components/RegistryCard.jsx';
+import ReputationCard from './components/ReputationCard.jsx';
 import ResolveCard from './components/ResolveCard.jsx';
-import RiskCard from './components/RiskCard.jsx';
 import RoutingCard from './components/RoutingCard.jsx';
 import SignalBoard from './components/SignalBoard.jsx';
 import SourceGrid from './components/SourceGrid.jsx';
 import Tabs from './components/Tabs.jsx';
 import ToastStack from './components/ToastStack.jsx';
-import ToolsPanel from './components/ToolsPanel.jsx';
 import TopBar from './components/TopBar.jsx';
 import TopologyCard from './components/TopologyCard.jsx';
-import EgressCard from './components/EgressCard.jsx';
 import WebRtcCard from './components/WebRtcCard.jsx';
-import { Chip, Section } from './components/ui.jsx';
+import { Section } from './components/ui.jsx';
+
+const ToolsPanel = lazy(() => import('./components/ToolsPanel.jsx'));
+const SplitPanel = lazy(() => import('./components/SplitPanel.jsx'));
+const MapCard = lazy(() => import('./components/MapCard.jsx'));
 
 const EMPTY = {
   ip: '',
   domain: '',
   sources: null,
   registry: null,
-  abuse: null,
   routing: null,
-  history: null,
-  neighbours: null,
+  lists: null,
   dns: null,
   dnsCross: null,
-  blacklists: null,
   tor: null,
-  ipquery: null,
-  ffraud: null,
   sfs: null,
   webrtc: null,
   asn: null,
@@ -65,25 +60,17 @@ const EMPTY = {
 };
 
 const TABS = [
-  { id: 'profile', index: '01', latin: 'profile' },
-  { id: 'risk', index: '02', latin: 'risk' },
-  { id: 'network', index: '03', latin: 'network' },
-  { id: 'tools', index: '04', latin: 'tools' },
-  { id: 'history', index: '05', latin: 'history' },
-  { id: 'sources', index: '06', latin: 'sources' },
+  { id: 'profile' },
+  { id: 'network' },
+  { id: 'risk' },
+  { id: 'tools' },
+  { id: 'history' },
 ];
 
-const SHORTCUTS = [
-  ['/', 'key.focus'],
-  ['?', 'key.help'],
-  ['1 – 6', 'key.tabs'],
-  ['t', 'key.theme'],
-  ['c', 'key.accent'],
-  ['Esc', 'key.close'],
-];
+const PERSISTENT = ['tools', 'history'];
 
-const SPLIT = 'grid gap-3 lg:grid-cols-3';
-const PAIR = 'grid gap-3 lg:grid-cols-2';
+const SPLIT = 'grid gap-4 lg:grid-cols-3';
+const PAIR = 'grid gap-4 lg:grid-cols-2';
 const WIDE = 'lg:col-span-2';
 
 const retryOnce = async (job) => {
@@ -101,14 +88,12 @@ export default function App() {
   const [accent, setAccent] = useState(() => localStorage.getItem('ipcx-accent') || DEFAULT_ACCENT);
   const [query, setQuery] = useState('');
   const [report, setReport] = useState(EMPTY);
-  const [latency, setLatency] = useState({});
   const [probe, setProbe] = useState(null);
   const [egress, setEgress] = useState(null);
   const [scanning, setScanning] = useState(true);
   const [tab, setTab] = useState('profile');
   const [toasts, setToasts] = useState([]);
   const [snapshots, setSnapshots] = useState(() => loadSnapshots());
-  const [help, setHelp] = useState(false);
 
   const t = useMemo(() => translator(locale), [locale]);
   const text = useRef(t);
@@ -166,15 +151,6 @@ export default function App() {
     [pushToast],
   );
 
-  const testTarget = useCallback(async (target) => {
-    setLatency((map) => ({ ...map, [target.id]: { state: 'testing' } }));
-    try {
-      const ms = await measureLatency(target.url);
-      setLatency((map) => ({ ...map, [target.id]: { state: 'done', ms } }));
-    } catch (_) {
-      setLatency((map) => ({ ...map, [target.id]: { state: 'fail' } }));
-    }
-  }, []);
 
   const scan = useCallback(
     async (ip, domain = '', info = null) => {
@@ -182,7 +158,8 @@ export default function App() {
       busy.current = true;
       setScanning(true);
       setReport({ ...EMPTY, ip, domain, domainInfo: info });
-      setLatency({});
+      setProbe(null);
+      setEgress(null);
       setTab('profile');
       window.history.replaceState({}, '', `?ip=${encodeURIComponent(ip)}`);
 
@@ -199,7 +176,7 @@ export default function App() {
         setProbe({ state: 'running' });
         const started = performance.now();
         try {
-          const { id } = await retryOnce(() => createProbe(ip));
+          const { id } = await retryOnce(() => createProbe(domain || ip));
           const deadline = Date.now() + 30000;
           while (Date.now() < deadline) {
             await new Promise((resolve) => setTimeout(resolve, 1500));
@@ -218,27 +195,20 @@ export default function App() {
 
       const trackEgress = async () => {
         setEgress({ state: 'running' });
-        const [result, dnsExit] = await Promise.all([probeEgress(self.current), fetchDnsExit()]);
-        if (scanToken.current === token) setEgress({ state: 'done', ...result, dnsExit });
+        const result = await probeEgress(self.current);
+        if (scanToken.current === token) setEgress({ state: 'done', ...result });
       };
-
-      const latencyRun = (async () => {
-        for (const group of LATENCY_GROUPS) {
-          await Promise.all(group.targets.map((target) => testTarget(target)));
-        }
-      })();
 
       try {
         const groups = await Promise.allSettled([
-          retryOnce(() => fetchSources(ip).then(merge)),
-          retryOnce(() => fetchRegistryData(ip).then(merge)),
-          retryOnce(() => fetchRoutingData(ip).then(merge)),
-          retryOnce(() => fetchThreatData(ip).then(merge)),
-          retryOnce(() => fetchDnsData(ip).then(merge)),
+          fetchSources(ip).then(merge),
+          fetchRegistryData(ip).then(merge),
+          fetchRoutingData(ip).then(merge),
+          fetchThreatData(ip).then(merge),
+          fetchDnsData(ip).then(merge),
           probeWebRtc(self.current).then((webrtc) => merge({ webrtc })),
           trackProbe(),
           trackEgress(),
-          latencyRun,
         ]);
         const failed = groups.filter((item) => item.status === 'rejected').length;
         if (failed) pushToast(text.current('toast.partialFail', { count: failed }), 'danger');
@@ -247,7 +217,7 @@ export default function App() {
         busy.current = false;
       }
     },
-    [pushToast, testTarget],
+    [pushToast],
   );
 
   const scanAsn = useCallback(async (asn) => {
@@ -256,10 +226,13 @@ export default function App() {
     setScanning(true);
     setReport(EMPTY);
     setProbe(null);
+    setEgress(null);
     setTab('profile');
     window.history.replaceState({}, '', `?as=${encodeURIComponent(asn)}`);
     try {
-      setReport({ ...EMPTY, asn: await retryOnce(() => fetchAsnProfile(asn)) });
+      setReport({ ...EMPTY, asn: await fetchAsnProfile(asn) });
+    } catch (error) {
+      setReport({ ...EMPTY, asn: { error: error.message || 'failed' } });
     } finally {
       setScanning(false);
       busy.current = false;
@@ -292,7 +265,8 @@ export default function App() {
       await scan(selfIp);
     };
 
-    fetchSelfIp()
+    fetchSelf()
+      .then((data) => data.ip || '')
       .catch(() => '')
       .then((ip) => {
         if (cancelled) return;
@@ -311,16 +285,7 @@ export default function App() {
   useEffect(() => {
     const onKeyDown = (event) => {
       const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
-      if (event.key === 'Escape') {
-        setHelp(false);
-        return;
-      }
       if (typing || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.key === '?') {
-        event.preventDefault();
-        setHelp((value) => !value);
-        return;
-      }
       if (event.key === 't') {
         setTheme((value) => (value === 'dark' ? 'light' : 'dark'));
         return;
@@ -353,51 +318,61 @@ export default function App() {
     }
     if (isDomain(value)) {
       setScanning(true);
-      const resolved = await resolveDomain(value);
-      setScanning(false);
-      if (!resolved.ip) {
-        pushToast(t('toast.noRecord'), 'danger');
-        return;
+      try {
+        const resolved = await resolveDomain(value);
+        if (!resolved.ip) {
+          pushToast(t('toast.noRecord'), 'danger');
+          return;
+        }
+        await scan(resolved.ip, value, resolved);
+      } catch (error) {
+        pushToast(error.message || t('toast.invalidTarget'), 'danger');
+      } finally {
+        setScanning(false);
       }
-      await scan(resolved.ip, value, resolved);
       return;
     }
     pushToast(t('toast.invalidTarget'), 'danger');
   };
 
-  const identity = buildIdentity({
-    ip: report.ip,
-    domain: report.domain,
-    sources: report.sources || [],
-    registry: report.registry,
-    routing: report.routing,
-    locale,
-  });
-
-  const signals = report.sources
-    ? buildSignals({
+  const identity = useMemo(
+    () =>
+      buildIdentity({
         ip: report.ip,
-        identity,
-        sources: report.sources,
+        domain: report.domain,
+        sources: report.sources || [],
         registry: report.registry,
         routing: report.routing,
-        tor: report.tor,
-        dns: report.dns,
-        dnsCross: report.dnsCross,
-        blacklists: report.blacklists,
-        webrtc: report.webrtc,
-        egress: egress && egress.state === 'done' ? egress : null,
-        ipquery: report.ipquery,
-        sfs: report.sfs,
-        ffraud: report.ffraud,
-        t,
-      })
-    : [];
+        locale,
+      }),
+    [report.ip, report.domain, report.sources, report.registry, report.routing, locale],
+  );
 
-  const score = scoreSignals(signals);
+  const signals = useMemo(
+    () =>
+      report.sources
+        ? buildSignals({
+            ip: report.ip,
+            identity,
+            sources: report.sources,
+            registry: report.registry,
+            routing: report.routing,
+            tor: report.tor,
+            dns: report.dns,
+            dnsCross: report.dnsCross,
+            lists: report.lists,
+            sfs: report.sfs,
+            webrtc: report.webrtc,
+            egress: egress && egress.state === 'done' ? egress : null,
+            t,
+          })
+        : [],
+    [report, egress, identity, t],
+  );
 
-  const routedAsn = report.routing && !report.routing.error && report.routing.asns.length ? `AS${report.routing.asns[0].asn}` : '';
-  const place = [identity.country || identity.countryCode, identity.city].filter(Boolean).join(' · ');
+  const score = useMemo(() => scoreSignals(signals), [signals]);
+
+  const routedAsn = report.routing?.asn ? `AS${report.routing.asn}` : '';
 
   const exportReport = (format) => {
     if (!report.sources) return;
@@ -426,53 +401,63 @@ export default function App() {
   const tabs = TABS.map((item) => ({ ...item, label: t(`tab.${item.id}`) }));
 
   const tabContent = {
+
     profile: (
       <div className="space-y-6">
         <IdentityHero identity={identity} onCopy={copy} />
-        <Section index="01" title={t('section.registry')} note={t('note.registry')}>
-          <RegistryCard registry={report.registry} abuse={report.abuse} onCopy={copy} />
+        <Section index="01" title={t('section.map')}>
+          <Suspense fallback={<div className="h-80 w-full border border-line bg-panel" />}>
+            <MapCard identity={identity} theme={theme} />
+          </Suspense>
         </Section>
-        <Section index="02" title={t('section.routing')} note={t('note.routing')}>
+        <Section index="02" title={t('section.registry')}>
+          <RegistryCard registry={report.registry} onCopy={copy} />
+        </Section>
+        <Section index="03" title={t('section.routing')}>
           <div className={SPLIT}>
             <div className={WIDE}>
-              <RoutingCard routing={report.routing} history={report.history} />
+              <RoutingCard routing={report.routing} />
             </div>
-            <TopologyCard neighbours={report.neighbours} asn={routedAsn} />
+            <TopologyCard neighbours={report.routing?.neighbours} asn={routedAsn} />
           </div>
         </Section>
       </div>
     ),
     risk: (
       <div className="space-y-6">
-        <Section index="01" title={t('section.verdict')} note={t('note.verdict', { count: signals.length })}>
+        <Section index="01" title={t('section.verdict')}>
           <SignalBoard signals={signals} score={score} />
         </Section>
-        <Section index="02" title={t('section.threat')} note={t('note.threat')}>
-          <RiskCard ipquery={report.ipquery} ffraud={report.ffraud} />
+        <Section index="02" title={t('section.reputation')}>
+          <ReputationCard tor={report.tor} sfs={report.sfs} />
         </Section>
-        <Section index="03" title={t('section.blacklist')} note={t('note.blacklist')}>
-          <BlacklistCard blacklists={report.blacklists} />
+        <Section index="03" title={t('section.lists')}>
+          <ListsCard lists={report.lists} asndrop={report.routing?.asndrop} />
         </Section>
       </div>
     ),
     network: (
       <div className="space-y-6">
-        <Section index="01" title={t('section.resolve')} note={t('note.resolve')}>
+        <Section index="01" title={t('section.resolve')}>
           <div className={PAIR}>
             <ResolveCard dns={report.dns} onCopy={copy} />
             <DnsCompareCard dnsCross={report.dnsCross} />
           </div>
         </Section>
-        <Section index="02" title={t('section.sources')} note={t('note.sources')}>
+        <Section index="02" title={t('section.sources')}>
           <SourceGrid sources={report.sources} onCopy={copy} />
         </Section>
-        <Section index="03" title={t('section.reachability')} note={t('note.reachability')}>
+        <Section index="03" title={t('section.split')}>
           <div className="space-y-3">
-            <GlobalProbeCard probe={probe} />
-            <LatencyTape latency={latency} onTest={testTarget} />
+            <SplitPanel />
           </div>
         </Section>
-        <Section index="04" title={t('section.egress')} note={t('note.egress')}>
+        <Section index="04" title={t('section.reachability')}>
+          <div className="space-y-3">
+            <GlobalProbeCard probe={probe} />
+          </div>
+        </Section>
+        <Section index="05" title={t('section.egress')}>
           <div className="space-y-3">
             <WebRtcCard webrtc={report.webrtc} />
             <EgressCard egress={egress} />
@@ -482,7 +467,6 @@ export default function App() {
     ),
     tools: <ToolsPanel />,
     history: <HistoryPanel snapshots={snapshots} onSave={saveCurrent} onRemove={(id) => setSnapshots(removeSnapshot(id))} canSave={Boolean(report.sources)} />,
-    sources: <DataSourcePanel />,
   };
 
   return (
@@ -498,7 +482,6 @@ export default function App() {
           accent={accent}
           onAccentChange={setAccent}
           onExport={exportReport}
-          onHelp={() => setHelp((value) => !value)}
           canExport={Boolean(report.sources)}
           locale={locale}
           onLocaleChange={setLocale}
@@ -510,59 +493,23 @@ export default function App() {
               <AsnCard profile={report.asn} />
             ) : (
               <>
-                {report.ip || scanning ? (
-                  <>
-                    <Tabs tabs={tabs} active={tab} onChange={setTab} />
-                    {report.ip && tab !== 'profile' ? (
-                      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border border-line bg-panel px-4 py-2">
-                        <span className="font-mono text-data">{report.ip}</span>
-                        <span className="text-body text-muted">{place || t('context.unknownPlace')}</span>
-                        {identity.asn ? <span className="font-mono text-meta text-muted">{identity.asn}</span> : null}
-                        <Chip tone={score.grade === 'A' || score.grade === 'B' ? 'ok' : score.grade === 'F' ? 'danger' : 'warn'}>
-                          {score.score} · {score.grade}
-                        </Chip>
-                        <button
-                          type="button"
-                          onClick={() => setTab('profile')}
-                          className="ml-auto font-mono text-label uppercase text-muted transition-colors hover:text-accent"
-                        >
-                          {t('context.viewProfile')}
-                        </button>
+                <Tabs tabs={tabs} active={tab} onChange={setTab} />
+                <div className="mt-4">
+                  <Suspense fallback={<div className="border border-line bg-panel px-6 py-24 text-center font-mono text-label uppercase text-muted">{t('empty.target')}</div>}>
+                    {report.ip || scanning || PERSISTENT.includes(tab) ? (
+                      tabContent[tab]
+                    ) : (
+                      <div className="border border-line bg-panel px-6 py-24 text-center font-mono text-label uppercase text-muted">
+                        {t('empty.target')}
                       </div>
-                    ) : null}
-                    <div className="mt-4">{tabContent[tab]}</div>
-                  </>
-                ) : (
-                  <div className="mt-4 border border-line bg-panel px-6 py-24 text-center">
-                    <p className="font-mono text-label uppercase text-muted">{t('empty.noTarget')}</p>
-                    <p className="mt-2 text-body text-muted">{t('empty.target')}</p>
-                  </div>
-                )}
+                    )}
+                  </Suspense>
+                </div>
               </>
             )}
           </div>
         </main>
 
-        {help ? (
-          <div className="fixed inset-0 z-40 flex items-center justify-center bg-canvas/85 p-4" onClick={() => setHelp(false)}>
-            <div className="w-full max-w-sm border border-line bg-panel p-5" onClick={(event) => event.stopPropagation()}>
-              <div className="flex items-baseline justify-between gap-3">
-                <h2 className="text-title font-semibold">{t('help.title')}</h2>
-                <button type="button" onClick={() => setHelp(false)} className="font-mono text-label uppercase text-muted transition-colors hover:text-ink">
-                  esc
-                </button>
-              </div>
-              <ul className="mt-3">
-                {SHORTCUTS.map(([key, labelKey]) => (
-                  <li key={key} className="flex items-baseline justify-between gap-3 border-b border-line/60 py-1.5 last:border-0">
-                    <span className="font-mono text-data text-accent">{key}</span>
-                    <span className="text-body text-muted">{t(labelKey)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        ) : null}
 
         <ToastStack toasts={toasts} />
       </div>

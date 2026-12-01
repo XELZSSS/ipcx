@@ -10,7 +10,13 @@ const read = () => {
   }
 };
 
-const write = (list) => localStorage.setItem(KEY, JSON.stringify(list.slice(0, MAX)));
+const write = (list) => {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(list.slice(0, MAX)));
+  } catch (error) {
+    return error;
+  }
+};
 
 export function loadSnapshots() {
   return read();
@@ -37,7 +43,8 @@ export const DIFF_FIELDS = [
   ['timezone', 'timezone'],
   ['score', 'score'],
   ['rpki', 'rpki'],
-  ['blacklist', 'blacklist'],
+  ['lists', 'lists'],
+  ['asndrop', 'asndrop'],
   ['fcrdns', 'fcrdns'],
   ['tor', 'tor'],
 ];
@@ -55,7 +62,8 @@ export function buildFacts({ identity, score, signals }) {
     timezone: identity.timezone,
     score: `${score.score} ${score.grade}`,
     rpki: verdict('rpki'),
-    blacklist: verdict('blacklist'),
+    lists: verdict('lists'),
+    asndrop: verdict('asndrop'),
     fcrdns: verdict('fcrdns'),
     tor: verdict('tor'),
   };

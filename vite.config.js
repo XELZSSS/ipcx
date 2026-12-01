@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { isV4, isV6, isReserved } from './shared/format.js';
+import { ACCENTS } from './src/lib/theme.js';
 
 const API_DIR = fileURLToPath(new URL('./functions/api/', import.meta.url));
 
@@ -51,6 +52,16 @@ function pagesFunctions() {
   };
 }
 
+function accentTokens() {
+  return {
+    name: 'ipcx-accent-tokens',
+    transformIndexHtml(html) {
+      const tokens = JSON.stringify(Object.fromEntries(ACCENTS.map(({ id, light, dark }) => [id, [light, dark]])));
+      return html.replace('__ACCENT_TOKENS__', tokens);
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), pagesFunctions()],
+  plugins: [react(), pagesFunctions(), accentTokens()],
 });

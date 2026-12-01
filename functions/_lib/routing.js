@@ -1,105 +1,123 @@
-import { elapsed, json, stat } from './upstream.js';
+import { BGPKIT_URL, ASNDROP_URL } from '../../shared/config.js';
+import { elapsed, json } from './upstream.js';
 
-const KIND = { left: 'upstream', right: 'downstream', mutual: 'peer' };
 const EMPTY_PEERS = { peers: [], counts: {} };
+const short = (asn) => String(asn).replace(/^as/i, '');
 
-async function readRpki(asn, prefix) {
-  try {
-    const { data } = await json(stat('rpki-validation', `AS${asn}`, `&prefix=${encodeURIComponent(prefix)}`), { timeout: 6000 });
-    return {
-      status: data.status || 'unknown',
-      validator: data.validator || '',
-      roas: (data.validating_roas || []).map((roa) => `AS${roa.origin} ${roa.prefix} ≤/${roa.max_length}`),
-    };
-  } catch (error) {
-    return { status: 'unknown', error: error.message, roas: [] };
+const neighbours = async (asn) => {
+  const data = await json(`${BGPKIT_URL}/routing/as2rel?asn=${asn}&page_size=12`, { cacheTtl: 600, timeout: 8000 });
+  return {
+    counts: data.summary,
+    peers: data.data
+      .map((row) => ({
+        asn: `AS${row.other_asn}`,
+        relation: row.relation,
+        power: row.families.reduce((total, item) => total + item.adj_peers, 0),
+      }))
+      .sort((left, right) => right.power - left.power),
+  };
+};
+
+const asndropCache = new Map();
+
+const inAsndrop = async (asn) => {
+  const list = await json(ASNDROP_URL, { cacheTtl: 3600, timeout: 8000 });
+  const stamp = `${list.length}:${list[list.length - 1]?.asn}`;
+  let entry = asndropCache.get(ASNDROP_URL);
+  if (!entry || entry.stamp !== stamp) {
+    entry = { stamp, asns: new Set(list.map((item) => item.asn)) };
+    asndropCache.set(ASNDROP_URL, entry);
   }
-}
+  return entry.asns.has(Number(asn));
+};
 
 export async function fetchRouting(ip) {
   const started = performance.now();
   try {
-    const { data } = await json(stat('prefix-overview', ip), { timeout: 7000 });
-    const asn = data.asns?.[0]?.asn;
-    const [rpki, neighbours] = await Promise.all([
-      data.resource && asn ? readRpki(asn, data.resource) : null,
-      asn ? fetchNeighbours(`AS${asn}`) : EMPTY_PEERS,
+    const address = await json(`${BGPKIT_URL}/routing/addresses?ip=${ip}`, { cacheTtl: 300, timeout: 7000 });
+    const asn = address.asn?.asn;
+    const prefix = address.asn?.prefix;
+    const [rpki, peers, asndrop, profile, irr] = await Promise.all([
+      prefix && asn
+        ? json(`${BGPKIT_URL}/rpki/rov?prefix=${encodeURIComponent(prefix)}&asn=${asn}`, { cacheTtl: 3600, timeout: 7000 }).catch(
+            (error) => ({ error: error.message }),
+          )
+        : null,
+      asn ? neighbours(asn).catch((error) => ({ ...EMPTY_PEERS, error: error.message })) : EMPTY_PEERS,
+      asn ? inAsndrop(asn).catch(() => false) : false,
+      prefix
+        ? json(`${BGPKIT_URL}/routing/prefixes/profile?prefix=${encodeURIComponent(prefix)}`, { cacheTtl: 600, timeout: 8000 }).catch(() => null)
+        : null,
+      prefix
+        ? json(`${BGPKIT_URL}/routing/irr-objects?prefix=${encodeURIComponent(prefix)}&limit=5`, { cacheTtl: 1800, timeout: 8000 }).catch(() => null)
+        : null,
     ]);
+    const facts = profile?.sections?.facts?.data || null;
+    const origins = (profile?.sections?.origins?.data || []).map((origin) => ({
+      asn: `AS${origin.asn}`,
+      name: origin.name || '',
+      country: origin.country || '',
+      observations: origin.observations || 0,
+    }));
+    const roas = profile?.sections?.roa?.data?.objects || [];
     return {
       ms: elapsed(started),
-      prefix: data.resource,
-      announced: data.announced,
-      asns: data.asns || [],
-      block: data.block || null,
-      related: data.related_prefixes || [],
-      rpki,
-      neighbours,
+      prefix: prefix || '',
+      asn: asn || 0,
+      holder: address.asn?.name || '',
+      country: address.country || '',
+      announced: Boolean(prefix),
+      rpki: {
+        status: rpki?.result || 'unknown',
+        date: rpki?.date || '',
+        validator: 'bgpkit',
+        error: rpki?.error,
+      },
+      observed: {
+        count: facts?.n_origins || origins.length,
+        moas: Boolean(facts?.moas),
+        origins: origins.slice(0, 4),
+      },
+      roa: {
+        count: roas.length,
+        maxLen: roas[0] ? (roas[0].max_len_min === roas[0].max_len_max ? `/${roas[0].max_len_min}` : `/${roas[0].max_len_min}-${roas[0].max_len_max}`) : '',
+        ta: roas[0]?.ta || '',
+        since: roas[0]?.first_seen || '',
+      },
+      irr: {
+        total: irr?.total || 0,
+        rows: (irr?.data || []).map((row) => ({ source: row.source || '', origin: row.origin || '', modified: row.last_modified || '' })).slice(0, 4),
+      },
+      neighbours: peers,
+      asndrop,
     };
   } catch (error) {
     return { error: error.message, neighbours: EMPTY_PEERS };
   }
 }
 
-export async function fetchRoutingHistory(ip) {
-  const started = performance.now();
-  try {
-    const { data } = await json(stat('routing-history', ip, '&max_rows=30'), { timeout: 9000 });
-    const rows = [];
-    (data.by_origin || []).forEach(({ origin, prefixes }) => {
-      (prefixes || []).forEach(({ prefix, timelines }) => {
-        const times = (timelines || []).filter((item) => item.starttime);
-        if (!times.length) return;
-        rows.push({
-          asn: `AS${origin}`,
-          prefix,
-          start: times.map((item) => item.starttime).sort()[0],
-          end: times.map((item) => item.endtime || '').sort().reverse()[0],
-        });
-      });
-    });
-    rows.sort((a, b) => (a.end < b.end ? 1 : a.end > b.end ? -1 : 0));
-    return { ms: elapsed(started), rows: rows.slice(0, 10), total: rows.length, since: data.query_starttime || '' };
-  } catch (error) {
-    return { error: error.message };
-  }
-}
-
-export async function fetchNeighbours(asn) {
-  try {
-    const { data } = await json(stat('asn-neighbours', asn), { timeout: 9000 });
-    const peers = [...(data.neighbours || [])]
-      .sort((a, b) => b.power - a.power)
-      .slice(0, 10)
-      .map((entry) => ({
-        asn: `AS${entry.asn}`,
-        kind: KIND[entry.type] || 'uncertain',
-        power: entry.power,
-        peers: entry.v4_peers + entry.v6_peers,
-      }));
-    return { counts: data.neighbour_counts || {}, peers };
-  } catch (error) {
-    return { error: error.message, peers: [], counts: {} };
-  }
-}
-
 export async function fetchAsnProfile(asn) {
   const started = performance.now();
+  const id = short(asn);
   try {
-    const [overview, prefixes, neighbours] = await Promise.all([
-      json(stat('as-overview', asn), { timeout: 8000 }),
-      json(stat('announced-prefixes', asn), { timeout: 9000 }),
-      fetchNeighbours(asn),
+    const [meta, prefixes, peers] = await Promise.all([
+      json(`${BGPKIT_URL}/routing/asns?asn=${id}`, { cacheTtl: 3600, timeout: 7000 }),
+      json(`${BGPKIT_URL}/routing/asns/prefixes?asn=${id}&page_size=24`, { cacheTtl: 3600, timeout: 8000 }),
+      neighbours(id).catch(() => EMPTY_PEERS),
     ]);
+    const record = meta.data?.[0] || {};
     return {
       ms: elapsed(started),
-      asn: asn.toUpperCase(),
-      holder: overview.data.holder || '',
-      announced: overview.data.announced,
-      block: overview.data.block || null,
-      prefixes: (prefixes.data.prefixes || []).map((entry) => entry.prefix),
-      neighbours,
+      asn: `AS${id}`,
+      holder: record.name || '',
+      country: record.country_name || record.country || '',
+      registry: record.allocation_registry || '',
+      announced: prefixes.total || 0,
+      asndrop: await inAsndrop(id).catch(() => false),
+      prefixes: (prefixes.data || []).map((row) => row.prefix),
+      neighbours: peers,
     };
   } catch (error) {
-    return { error: error.message, asn: asn.toUpperCase() };
+    return { error: error.message, asn: `AS${id}` };
   }
 }

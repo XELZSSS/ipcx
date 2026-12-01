@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { flagOf, formatOffset, formatTime, mapTiles, regionName } from '../../shared/format.js';
+import { flagOf, formatOffset, formatTime, regionName } from '../../shared/format.js';
 import { useT } from '../lib/lang.jsx';
 import { Chip, CopyButton, Row, Stat } from './ui.jsx';
 
@@ -8,12 +8,12 @@ export default function IdentityHero({ identity, onCopy }) {
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
+    if (!identity.timezone) return;
     const timer = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [identity.timezone]);
 
   const place = [identity.country || regionName(identity.countryCode), identity.region, identity.city].filter(Boolean).join(' · ');
-  const map = mapTiles(identity.coords);
 
   return (
     <section className="border border-line bg-panel">
@@ -21,7 +21,6 @@ export default function IdentityHero({ identity, onCopy }) {
         <span className="font-mono text-label uppercase text-muted">{t('identity.group')}</span>
         <span className="h-3 w-px bg-line" />
         <Chip tone="accent">{identity.version || 'IP'}</Chip>
-        {identity.anycast ? <Chip>anycast</Chip> : null}
         {identity.rir ? <Chip>{identity.rir}</Chip> : null}
         {identity.domain ? <Chip tone="accent">{identity.domain}</Chip> : null}
         <span className="ml-auto font-mono text-label uppercase text-muted">
@@ -59,41 +58,12 @@ export default function IdentityHero({ identity, onCopy }) {
 
         <div className="min-w-0 border-t border-line px-4 py-4 md:border-l md:border-t-0 md:px-5 md:py-5">
           <dl>
-            <Row label={t('field.holder')} value={identity.org} mono={false} />
-            <Row label={t('field.bgpHolder')} value={identity.holder} mono={false} />
             <Row label={t('field.localTime')} value={[formatTime(identity.timezone, now), formatOffset(identity.timezone)].filter(Boolean).join(' ')} />
             <Row label={t('field.coords')} value={identity.coords} copy={onCopy} />
           </dl>
         </div>
       </div>
 
-      {map ? (
-        <figure className="relative overflow-hidden border-t border-line bg-canvas" style={{ aspectRatio: `${map.tiles.length}` }}>
-          <div className="flex h-full w-full">
-            {map.tiles.map((src) => (
-              <img key={src} src={src} alt="" className="h-full min-w-0 flex-1 object-cover dark:invert dark:hue-rotate-180" loading="lazy" />
-            ))}
-          </div>
-          <svg
-            viewBox="0 0 16 16"
-            aria-hidden="true"
-            className="absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 text-accent"
-            style={{ left: map.left, top: map.top }}
-          >
-            <path d="M8 0v3.5M8 12.5V16M0 8h3.5M12.5 8H16" strokeWidth="3" style={{ stroke: 'rgb(var(--c-canvas))' }} />
-            <path d="M8 0v3.5M8 12.5V16M0 8h3.5M12.5 8H16" stroke="currentColor" strokeWidth="1.5" />
-            <rect x="6.25" y="6.25" width="3.5" height="3.5" fill="currentColor" />
-          </svg>
-          <a
-            href="https://www.openstreetmap.org/copyright"
-            target="_blank"
-            rel="noreferrer"
-            className="absolute bottom-0 right-0 bg-canvas/85 px-1 py-0.5 font-mono text-label uppercase text-muted transition-colors hover:text-accent"
-          >
-            © OpenStreetMap
-          </a>
-        </figure>
-      ) : null}
     </section>
   );
 }

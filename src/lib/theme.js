@@ -11,7 +11,11 @@ export const DEFAULT_ACCENT = 'moss';
 
 export const accentOf = (id) => ACCENTS.find((item) => item.id === id) || ACCENTS.find((item) => item.id === DEFAULT_ACCENT);
 
-export const nextAccent = (id) => ACCENTS[(ACCENTS.findIndex((item) => item.id === id) + 1) % ACCENTS.length].id;
+export const nextAccent = (id) => {
+  const found = ACCENTS.findIndex((item) => item.id === id);
+  const base = found === -1 ? ACCENTS.findIndex((item) => item.id === DEFAULT_ACCENT) : found;
+  return ACCENTS[(base + 1) % ACCENTS.length].id;
+};
 
 export function applyAccent(id) {
   const accent = accentOf(id);

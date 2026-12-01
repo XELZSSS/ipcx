@@ -47,7 +47,18 @@ export function normalizeIp(ip) {
 }
 
 export function isReserved(ip) {
-  if (V6.test(ip)) return /^(::1?|f[cd]|fe[89ab]|ff|100::|2001:db8)/i.test(ip);
+  if (V6.test(ip)) {
+    const full = normalizeIp(ip);
+    return (
+      full === '0000:0000:0000:0000:0000:0000:0000:0000' ||
+      full === '0000:0000:0000:0000:0000:0000:0000:0001' ||
+      /^f[cd]/.test(full) ||
+      /^fe[89ab]/.test(full) ||
+      /^ff/.test(full) ||
+      full.startsWith('0100:0000:0000:0000') ||
+      full.startsWith('2001:0db8')
+    );
+  }
   return RESERVED4.test(ip);
 }
 
@@ -64,6 +75,9 @@ export function uniqueValues(list) {
   return [...new Set(list.filter(Boolean))];
 }
 
+export const ipv4Long = (ip) => ip.split('.').reduce((total, part) => ((total << 8) + Number(part)) >>> 0, 0);
+export const ipv6Big = (ip) => BigInt(`0x${groups(ip).map((group) => group.padStart(4, '0')).join('')}`);
+
 export function flagOf(code) {
   if (!code || !/^[A-Za-z]{2}$/.test(code)) return '·';
   return String.fromCodePoint(...[...code.toUpperCase()].map((char) => 127397 + char.charCodeAt(0)));
@@ -77,33 +91,53 @@ export function setFormatLocale(locale) {
 
 const localeTag = () => (LOCALE === 'en' ? 'en-US' : 'zh-CN');
 
+const displayNames = new Map();
+
 export function regionName(code, locale) {
   if (!code || !/^[A-Za-z]{2}$/.test(code)) return '';
   const tag = locale ? (locale === 'en' ? 'en-US' : 'zh-CN') : localeTag();
-  return new Intl.DisplayNames([tag], { type: 'region' }).of(code.toUpperCase()) || '';
+  let names = displayNames.get(tag);
+  if (!names) {
+    names = new Intl.DisplayNames([tag], { type: 'region' });
+    displayNames.set(tag, names);
+  }
+  return names.of(code.toUpperCase()) || '';
 }
+
+const timeFormats = new Map();
 
 export function formatTime(timezone, date = new Date()) {
   if (!timezone) return '--';
+  const key = `${localeTag()}|${timezone}`;
   try {
-    return new Intl.DateTimeFormat(localeTag(), {
-      timeZone: timezone,
-      hourCycle: 'h23',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    }).format(date);
+    let format = timeFormats.get(key);
+    if (!format) {
+      format = new Intl.DateTimeFormat(localeTag(), {
+        timeZone: timezone,
+        hourCycle: 'h23',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      });
+      timeFormats.set(key, format);
+    }
+    return format.format(date);
   } catch (_) {
     return '--';
   }
 }
 
+const offsetFormats = new Map();
+
 export function formatOffset(timezone) {
   if (!timezone) return '';
   try {
-    return new Intl.DateTimeFormat('en-US', { timeZone: timezone, timeZoneName: 'longOffset' })
-      .formatToParts(new Date())
-      .find((part) => part.type === 'timeZoneName').value;
+    let format = offsetFormats.get(timezone);
+    if (!format) {
+      format = new Intl.DateTimeFormat('en-US', { timeZone: timezone, timeZoneName: 'longOffset' });
+      offsetFormats.set(timezone, format);
+    }
+    return format.formatToParts(new Date()).find((part) => part.type === 'timeZoneName').value;
   } catch (_) {
     return '';
   }
@@ -114,36 +148,4 @@ export function formatStamp(value) {
   return String(value)
     .replace('T', ' ')
     .replace(/(\.\d+)?(Z|[+-]\d{2}:\d{2})$/, (_, __, zone) => (zone === 'Z' ? ' UTC' : ` ${zone}`));
-}
-
-export function formatDay(value) {
-  if (!value) return '';
-  return String(value).slice(0, 10);
-}
-
-export function latencyTone(ms) {
-  if (ms < 200) return 'ok';
-  if (ms <= 600) return 'warn';
-  return 'danger';
-}
-
-export function mapTiles(coords, zoom = 7, count = 5) {
-  const [latRaw, lonRaw] = String(coords || '').split(',');
-  const lat = Number(latRaw);
-  const lon = Number(lonRaw);
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-  const size = 2 ** zoom;
-  const worldX = ((lon + 180) / 360) * size;
-  const rad = (lat * Math.PI) / 180;
-  const worldY = ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * size;
-  const startX = Math.floor(worldX) - Math.floor(count / 2);
-  const row = Math.min(size - 1, Math.max(0, Math.floor(worldY)));
-  return {
-    tiles: Array.from(
-      { length: count },
-      (_, index) => `https://tile.openstreetmap.org/${zoom}/${(((startX + index) % size) + size) % size}/${row}.png`,
-    ),
-    left: `${((worldX - startX) / count) * 100}%`,
-    top: `${(worldY - row) * 100}%`,
-  };
 }

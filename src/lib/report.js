@@ -30,11 +30,11 @@ export function toMarkdown({ identity, signals, score, report, t }) {
     score.penalties.forEach((item) => lines.push(`- ${item.title}: ${item.verdict} (-${item.deduction})`));
     lines.push('');
   }
-  if (report.blacklists?.supported) {
-    lines.push(`## ${t('report.dnsbl')}`);
+  if (report.lists?.supported) {
+    lines.push(`## ${t('report.lists')}`);
     lines.push('');
-    report.blacklists.zones.forEach((zone) =>
-      lines.push(`- ${zone.label}: ${zone.error ? t('common.fail') : zone.listed ? `${zone.codes.join(', ')}` : t('blacklist.cleanItem')}`),
+    (report.lists.entries || []).forEach((entry) =>
+      lines.push(`- ${entry.label}: ${entry.error ? t('common.fail') : entry.hit ? entry.code || 'hit' : '-'}`),
     );
     lines.push('');
   }
@@ -60,15 +60,10 @@ export function toJson({ identity, signals, score, report }) {
         sources: report.sources,
         registry: report.registry,
         routing: report.routing,
-        routingHistory: report.history,
-        abuse: report.abuse,
-        neighbours: report.neighbours,
         dns: report.dns,
         dnsCross: report.dnsCross,
-        blacklists: report.blacklists,
+        lists: report.lists,
         tor: report.tor,
-        ipquery: report.ipquery,
-        ffraud: report.ffraud,
         sfs: report.sfs,
         webrtc: report.webrtc,
         egress: report.egress,

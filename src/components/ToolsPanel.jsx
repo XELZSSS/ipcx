@@ -4,23 +4,25 @@ import { isValidIp, regionName } from '../../shared/format.js';
 import { fetchRisk } from '../lib/api.js';
 import { analyzeSubnet } from '../lib/subnet.js';
 import { download } from '../lib/report.js';
-import { Body, Chip, Head, Label, Panel, Row } from './ui.jsx';
+import { Body, Chip, Head, Panel, Row } from './ui.jsx';
 
 const COLUMNS = ['tools.colIp', 'tools.colPlace', 'tools.colAsn', 'tools.colOrg', 'tools.colRisk', 'tools.colFlags'];
 const SAMPLES = ['8.8.8.0/24', '1.1.1.0/24', '2001:4860::/32', '192.168.1.0/24', '10.0.0.0/8'];
 
-const flagsOf = (row, t) =>
-  [row.vpn && t('flag.vpn'), row.proxy && t('flag.proxy'), row.tor && t('flag.tor'), row.datacenter && t('flag.datacenter'), row.mobile && t('flag.mobile')].filter(Boolean).join(' / ');
+const flagsOf = (row, t) => (row.flags || []).map((flag) => t(`flag.${flag}`)).join(' / ');
+
+const CSV_HEADER = 'ip,country,city,asn,org,score,flags';
 
 function toCsv(rows, t) {
-  const lines = ['ip,country_code,country,city,asn,org,risk,flags'];
+  const cell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+  const lines = [CSV_HEADER];
   rows
-    .filter((row) => !row.error)
-    .forEach((row) =>
+    .filter((row) => !row.error && !row.pending)
+    .forEach((row) => {
       lines.push(
-        [row.ip, row.countryCode || '', row.country || '', row.city || '', row.asn || '', `"${row.org || ''}"`, row.score ?? '', flagsOf(row, t)].join(','),
-      ),
-    );
+        [cell(row.ip), cell(row.countryCode), cell(row.city), cell(row.asn), cell(row.org), cell(row.score), cell(flagsOf(row, t))].join(','),
+      );
+    });
   return lines.join('\n');
 }
 
@@ -39,16 +41,21 @@ export default function ToolsPanel() {
     }
     setBusy(true);
     setRows(list.map((ip) => ({ ip, pending: true })));
-    const queue = [...list];
+    let index = 0;
     const worker = async () => {
-      while (queue.length) {
-        const ip = queue.shift();
+      while (index < list.length) {
+        const current = index;
+        index += 1;
+        const ip = list[current];
         const data = await fetchRisk(ip).catch((error) => ({ error: error.message }));
-        setRows((current) => current.map((row) => (row.ip === ip ? { ip, ...data } : row)));
+        setRows((previous) => previous.map((row, at) => (at === current ? { ip, ...data } : row)));
       }
     };
-    await Promise.all([worker(), worker(), worker(), worker()]);
-    setBusy(false);
+    try {
+      await Promise.all([worker(), worker(), worker(), worker()]);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const subnetResult = analyzeSubnet(subnet);
@@ -83,23 +90,21 @@ export default function ToolsPanel() {
             rows={4}
             spellCheck={false}
             placeholder={t('tools.sqlHint')}
-            className="w-full resize-y border border-line bg-canvas px-2.5 py-2 font-mono text-meta leading-relaxed outline-none transition-colors placeholder:text-muted/60 focus:border-accent/70"
+            className="w-full resize-y border border-line bg-canvas px-2.5 py-2 font-mono text-body leading-relaxed outline-none transition-colors placeholder:text-muted/60 focus:border-accent/70"
           />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={run}
               disabled={busy}
-              className="inline-flex h-8 items-center border border-accent bg-accent px-3 font-mono text-meta text-canvas transition-colors hover:bg-accent/85 disabled:opacity-40"
+              className="inline-flex h-9 items-center border border-accent bg-accent px-3 font-mono text-body text-canvas transition-colors hover:bg-accent/85 disabled:opacity-40"
             >
               {busy ? t('tools.running') : t('tools.run')}
             </button>
-            <Label>{t('tools.batchNote')}</Label>
           </div>
-
           {rows.length ? (
             <div className="mt-3 overflow-x-auto">
-              <table className="w-full min-w-[36rem] border-collapse font-mono text-meta">
+              <table className="w-full min-w-[42rem] border-collapse font-mono text-body">
                 <thead>
                   <tr className="border-b border-line text-left font-mono text-label uppercase text-muted">
                     {COLUMNS.map((column) => (
@@ -118,7 +123,7 @@ export default function ToolsPanel() {
                       </td>
                       <td className="py-1.5 pr-3 text-muted">{row.asn || '--'}</td>
                       <td className="max-w-[12rem] truncate py-1.5 pr-3 text-muted">{row.org || '--'}</td>
-                      <td className={`py-1.5 pr-3 tabular-nums ${row.score >= 86 ? 'text-danger' : row.score >= 31 ? 'text-warn' : 'text-muted'}`}>
+                      <td className={`py-1.5 pr-3 tabular-nums ${row.score <= 54 ? 'text-danger' : row.score <= 74 ? 'text-warn' : 'text-muted'}`}>
                         {row.pending ? '--' : row.score ?? '--'}
                       </td>
                       <td className="py-1.5 text-muted">{row.pending ? '' : flagsOf(row, t) || '--'}</td>
@@ -140,7 +145,7 @@ export default function ToolsPanel() {
               onChange={(event) => setSubnet(event.target.value)}
               spellCheck={false}
               placeholder={t('tools.subnetPlaceholder')}
-              className="h-8 min-w-[16rem] flex-1 border border-line bg-canvas px-2.5 font-mono text-meta outline-none transition-colors placeholder:text-muted/60 focus:border-accent/70"
+              className="h-9 min-w-[16rem] flex-1 border border-line bg-canvas px-2.5 font-mono text-body outline-none transition-colors placeholder:text-muted/60 focus:border-accent/70"
             />
             <div className="flex flex-wrap items-center gap-1">
               {SAMPLES.map((sample) => (
@@ -156,13 +161,9 @@ export default function ToolsPanel() {
             </div>
           </div>
 
-          {!subnet ? (
-            <p className="mt-2.5 text-meta leading-relaxed text-muted">
-              {t('tools.subnetHint')}
-            </p>
-          ) : subnetResult?.error ? (
-            <p className="mt-2.5 text-meta text-warn">{t(`subnet.error.${subnetResult.error}`)}</p>
-          ) : (
+          {subnet && subnetResult?.error ? (
+            <p className="mt-2.5 text-body text-warn">{t(`subnet.error.${subnetResult.error}`)}</p>
+          ) : subnetResult ? (
             <dl className="mt-2.5 grid gap-x-8 md:grid-cols-2">
               <Row label={t('field.version')} value={subnetResult.version} />
               <Row label={t('field.networkAddress')} value={subnetResult.cidr} />
@@ -173,7 +174,7 @@ export default function ToolsPanel() {
               <Row label={t('field.size')} value={t('subnet.size', { count: subnetResult.size.toLocaleString('en-US') })} />
               <Row label={t('field.hex')} value={subnetResult.hex} />
             </dl>
-          )}
+          ) : null}
         </Body>
       </Panel>
     </div>

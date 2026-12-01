@@ -30,14 +30,14 @@ const CHIP = {
   danger: 'border-danger/40 text-danger',
 };
 
-export const BODY = 'px-4 py-3 md:px-5 md:py-3.5';
+export const BODY = 'px-4 py-4 md:px-5 md:py-5';
 
 export function Panel({ children, className = '' }) {
   return <section className={`flex h-full flex-col border border-line bg-panel ${className}`}>{children}</section>;
 }
 export function Head({ group, title, aside }) {
   return (
-    <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line px-4 py-2.5 md:px-5">
+    <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line px-4 py-3 md:px-5">
       {group ? (
         <>
           <span className="font-mono text-label uppercase text-muted">{group}</span>
@@ -62,7 +62,7 @@ export function Section({ index, title, note, children }) {
         <h3 className="text-subhead font-semibold leading-none">{title}</h3>
         {note ? <span className="ml-auto font-mono text-label uppercase text-muted">{note}</span> : null}
       </div>
-      <div className="mt-2.5">{children}</div>
+      <div className="mt-3">{children}</div>
     </section>
   );
 }
@@ -74,7 +74,7 @@ export function Label({ children, className = '' }) {
 export function Chip({ children, tone = 'muted', className = '' }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 border px-1.5 py-0.5 font-mono text-label uppercase leading-none ${CHIP[tone]} ${className}`}
+      className={`inline-flex items-center gap-1 border px-2 py-1 font-mono text-label uppercase leading-none ${CHIP[tone]} ${className}`}
     >
       {children}
     </span>
@@ -84,8 +84,8 @@ export function Chip({ children, tone = 'muted', className = '' }) {
 export function Row({ label, value, mono = true, tone, copy }) {
   const t = useT();
   return (
-    <div className="flex items-baseline justify-between gap-3 border-b border-line/50 py-1.5 last:border-0">
-      <dt className="w-24 shrink-0 font-mono text-label uppercase text-muted">{label}</dt>
+    <div className="flex items-baseline justify-between gap-3 border-b border-line/50 py-2 last:border-0">
+      <dt className="w-28 shrink-0 font-mono text-label uppercase text-muted">{label}</dt>
       <dd className={`min-w-0 flex-1 break-words text-right text-data ${mono ? 'font-mono tabular-nums' : ''} ${tone ? TONE_TEXT[tone] : ''}`}>
         {value || <span className="text-muted/50">--</span>}
         {copy ? (
@@ -98,23 +98,15 @@ export function Row({ label, value, mono = true, tone, copy }) {
   );
 }
 
-export function Meter({ value = 0, tone = 'ok', className = '' }) {
-  return (
-    <div className={`h-1 w-full bg-line/60 ${className}`}>
-      <div className={`h-1 ${TONE_BAR[tone]}`} style={{ width: `${Math.min(100, Math.max(0, value))}%` }} />
-    </div>
-  );
-}
-
 export function Empty({ text, tone = 'muted' }) {
-  return <p className={`border border-dashed border-line px-3 py-6 text-center text-body leading-relaxed ${TONE_TEXT[tone]}`}>{text}</p>;
+  return <p className={`border border-dashed border-line px-4 py-7 text-center text-body leading-relaxed ${TONE_TEXT[tone]}`}>{text}</p>;
 }
 
 export function Skeleton({ lines = 4 }) {
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5">
       {Array.from({ length: lines }).map((_, index) => (
-        <div key={index} className="h-3 bg-line/50" />
+        <div key={index} className="h-3.5 bg-line/50" />
       ))}
     </div>
   );
@@ -122,7 +114,7 @@ export function Skeleton({ lines = 4 }) {
 
 export function Stat({ label, value, sub, mono = true }) {
   return (
-    <div className="bg-panel px-3 py-2.5">
+    <div className="bg-panel px-3.5 py-3">
       <div className="font-mono text-label uppercase text-muted">{label}</div>
       <div className={`mt-1 truncate text-headline leading-none ${mono ? 'font-mono tabular-nums' : ''}`} title={value}>
         {value || '--'}
@@ -138,7 +130,7 @@ export function CopyButton({ value, onCopy, className = '' }) {
     <button
       type="button"
       onClick={() => onCopy(value)}
-      className={`inline-flex items-center gap-1.5 border border-line px-2 py-1 font-mono text-label uppercase text-muted transition-colors hover:border-accent/60 hover:text-accent ${className}`}
+      className={`inline-flex items-center gap-1.5 border border-line px-2.5 py-1.5 font-mono text-label uppercase text-muted transition-colors hover:border-accent/60 hover:text-accent ${className}`}
     >
       <CopyIcon className="h-3 w-3" />
       {t('common.copy')}

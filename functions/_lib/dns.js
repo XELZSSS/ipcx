@@ -1,105 +1,129 @@
-import { DNS_RESOLVERS, DNSBL_ZONES } from '../../shared/config.js';
-import { isV6, normalizeIp, reverseName } from '../../shared/format.js';
-import { elapsed, json } from './upstream.js';
+import { DNS_RESOLVERS, LIST_SOURCES } from '../../shared/config.js';
+import { elapsed, json, text } from './upstream.js';
+import { ipv4Long, isV6, normalizeIp, reverseName } from '../../shared/format.js';
 
-const DNSBL_BATCH = 3;
+const ask = (resolver, name, type, options = {}) =>
+  json(`${resolver.endpoint}?name=${name}&type=${type}`, { headers: { accept: resolver.accept }, ...options });
 
-const ask = (endpoint, accept, name, type, options = {}) =>
-  json(`${endpoint}?name=${name}&type=${type}`, { ...options, headers: { accept } }).then((data) => ({
-    status: data.Status,
-    answers: data.Answer || [],
-  }));
-
-async function askAny(name, type, options) {
+const askAny = async (name, type, options, prefer = []) => {
+  const list = [...DNS_RESOLVERS].sort((left, right) => Number(prefer.includes(right.id)) - Number(prefer.includes(left.id)));
   let failure;
-  for (const resolver of DNS_RESOLVERS) {
+  for (const resolver of list) {
     try {
-      return await ask(resolver.endpoint, resolver.accept, name, type, options);
+      return await ask(resolver, name, type, options);
     } catch (error) {
       failure ??= error;
     }
   }
   throw failure;
-}
+};
 
 const recordsOf = (answers, type) =>
-  answers.filter((answer) => answer.type === type).map((answer) => String(answer.data).replace(/\.$/, ''));
+  (answers || []).filter((answer) => answer.type === type).map((answer) => answer.data.replace(/\.$/, ''));
 
-async function inBatches(items, size, run) {
-  const output = [];
-  for (let index = 0; index < items.length; index += size) {
-    output.push(...(await Promise.all(items.slice(index, index + size).map(run))));
-  }
-  return output;
-}
-
-export async function fetchDnsCross(ip) {
+const fetchDnsCross = async (ip) => {
   const name = reverseName(ip);
   const resolvers = await Promise.all(
     DNS_RESOLVERS.map(async (resolver) => {
       const started = performance.now();
       try {
-        const { status, answers } = await ask(resolver.endpoint, resolver.accept, name, 'PTR', { timeout: 5000 });
-        return { id: resolver.id, label: resolver.label, ms: elapsed(started), status, answers: recordsOf(answers, 12) };
+        const data = await ask(resolver, name, 'PTR', { timeout: 5000, attempts: 1 });
+        return { id: resolver.id, label: resolver.label, ms: elapsed(started), status: data.Status, answers: recordsOf(data.Answer, 12) };
       } catch (error) {
-        return { id: resolver.id, label: resolver.label, ms: elapsed(started), error: error.message, answers: [] };
+        return { id: resolver.id, label: resolver.label, ms: elapsed(started), answers: [], error: error.message };
       }
     }),
   );
-
   const names = [...new Set(resolvers.flatMap((resolver) => resolver.answers))];
   const target = names[0] || '';
-  const type = isV6(ip) ? 'AAAA' : 'A';
-  const forward = { answers: [], confirmed: false };
+  let forward = { confirmed: false, answers: [] };
   if (target) {
     try {
-      const { answers } = await askAny(target, type, { timeout: 5000 });
-      forward.answers = recordsOf(answers, type === 'AAAA' ? 28 : 1);
-      forward.confirmed = forward.answers.some((answer) => normalizeIp(answer) === normalizeIp(ip));
+      const prefer = resolvers.filter((resolver) => !resolver.error).map((resolver) => resolver.id);
+      const data = await askAny(target, isV6(ip) ? 'AAAA' : 'A', { timeout: 5000, attempts: 1 }, prefer);
+      const answers = recordsOf(data.Answer, isV6(ip) ? 28 : 1);
+      forward = { confirmed: answers.some((answer) => normalizeIp(answer) === normalizeIp(ip)), answers };
     } catch (error) {
-      forward.error = error.message;
+      forward = { confirmed: false, answers: [], error: error.message };
     }
   }
-
   return { name, resolvers, names, target, forward };
-}
+};
 
 export async function fetchDns(ip) {
   const dnsCross = await fetchDnsCross(ip);
-  const hit = dnsCross.resolvers.find((resolver) => !resolver.error);
-  const dns = hit
-    ? { ms: hit.ms, name: dnsCross.name, answers: hit.answers, status: hit.status, resolver: hit.label }
-    : { error: dnsCross.resolvers[0].error, name: dnsCross.name };
-  return { dns, dnsCross };
+  const working = dnsCross.resolvers.find((resolver) => !resolver.error);
+  return {
+    dns: working
+      ? { ms: working.ms, name: dnsCross.name, answers: working.answers, status: working.status, resolver: working.label }
+      : { name: dnsCross.name, error: dnsCross.resolvers[0].error },
+    dnsCross,
+  };
 }
 
-export async function fetchBlacklists(ip) {
-  if (isV6(ip)) return { supported: false, zones: [], listed: [] };
-  const reversed = ip.split('.').reverse().join('.');
+const rangeCache = new Map();
+
+const rangesOf = (url, body) => {
+  const cached = rangeCache.get(url);
+  if (cached && cached.body === body) return cached.ranges;
+  const ranges = [];
+  for (const line of body.split('\n')) {
+    if (!line || line[0] === '#' || line[0] === ';') continue;
+    const [rawPrefix, rawCode] = line.split(';');
+    const cidr = rawPrefix.trim();
+    if (!cidr) continue;
+    const [prefix, rawBits = '32'] = cidr.split('/');
+    const bits = Number(rawBits);
+    if (!Number.isInteger(bits)) continue;
+    const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
+    const start = (ipv4Long(prefix) & mask) >>> 0;
+    ranges.push({ start, end: start + 2 ** (32 - bits) - 1, code: rawCode ? `${cidr} ${rawCode.trim()}` : cidr });
+  }
+  ranges.sort((left, right) => left.start - right.start);
+  rangeCache.set(url, { body, ranges });
+  return ranges;
+};
+
+const hitOf = (ip, ranges) => {
+  const target = ipv4Long(ip);
+  let low = 0;
+  let high = ranges.length - 1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    if (ranges[mid].start > target) high = mid - 1;
+    else if (ranges[mid].end < target) low = mid + 1;
+    else return ranges[mid].code;
+  }
+  return '';
+};
+
+export async function fetchLists(ip) {
   const started = performance.now();
-  const zones = await inBatches(DNSBL_ZONES, DNSBL_BATCH, async (zone) => {
-    try {
-      const { answers } = await askAny(`${reversed}.${zone.host}`, 'A', { timeout: 4000, attempts: 2 });
-      const codes = answers.map((answer) => answer.data).filter((value) => value.startsWith('127.'));
-      return { ...zone, listed: codes.length > 0, codes };
-    } catch (error) {
-      return { ...zone, listed: false, codes: [], error: error.message };
-    }
-  });
+  if (isV6(ip)) return { supported: false, ms: elapsed(started), entries: [] };
+  const entries = await Promise.all(
+    LIST_SOURCES.map(async (source) => {
+      try {
+        const body = await text(source.url, { cacheTtl: source.cacheTtl });
+        const hit = hitOf(ip, rangesOf(source.url, body));
+        return { id: source.id, label: source.label, hit: Boolean(hit), code: hit };
+      } catch (error) {
+        return { id: source.id, label: source.label, hit: false, code: '', error: error.message };
+      }
+    }),
+  );
   return {
     supported: true,
     ms: elapsed(started),
-    zones,
-    listed: zones.filter((zone) => zone.listed).map((zone) => zone.label),
-    failed: zones.filter((zone) => zone.error).length,
+    entries,
+    hits: entries.filter((entry) => entry.hit).map((entry) => entry.label),
   };
 }
 
 export async function resolveDomain(domain) {
   const lookup = async (type) => {
     try {
-      const { answers } = await askAny(domain, type);
-      return recordsOf(answers, type === 'A' ? 1 : 28);
+      const data = await askAny(domain, type);
+      return recordsOf(data.Answer, type === 'A' ? 1 : 28);
     } catch (_) {
       return [];
     }
