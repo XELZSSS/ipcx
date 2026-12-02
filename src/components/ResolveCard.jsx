@@ -33,8 +33,7 @@ export default function ResolveCard({ dns, onCopy }) {
           <Empty text={t('common.fail')} />
         ) : (
           <>
-            <p className="break-all font-mono text-body text-muted">{dns.name}</p>
-            <ul className="mt-2 space-y-1">
+            <ul className="space-y-1">
               {(dns.answers || []).length ? (
                 dns.answers.map((answer) => (
                   <li key={answer}>

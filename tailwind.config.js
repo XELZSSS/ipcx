@@ -7,9 +7,14 @@ export default {
         sans: ['Inter', '"PingFang SC"', '"Hiragino Sans GB"', '"Microsoft YaHei"', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],
       },
+      fontWeight: {
+        normal: '400',
+        medium: '500',
+        semibold: '600',
+      },
       fontSize: {
-        label: ['11px', { lineHeight: '1.45', letterSpacing: '0.06em' }],
-        meta: ['12px', { lineHeight: '1.55', letterSpacing: '0.01em' }],
+        label: ['12px', { lineHeight: '1.45', letterSpacing: '0.04em' }],
+        meta: ['13px', { lineHeight: '1.55', letterSpacing: '0.01em' }],
         body: ['14px', { lineHeight: '1.65', letterSpacing: '0' }],
         data: ['15px', { lineHeight: '1.5', letterSpacing: '0' }],
         title: ['16px', { lineHeight: '1.35', letterSpacing: '-0.01em' }],

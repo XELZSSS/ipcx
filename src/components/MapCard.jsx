@@ -84,15 +84,14 @@ export default function MapCard({ identity, theme }) {
           <div className="relative">
             <div ref={holder} className="h-80 w-full border border-line bg-canvas" />
             {failed ? (
-              <p className="mt-2 font-mono text-label uppercase text-warn">{t('map.failed')}</p>
+              <p className="mt-2 text-label font-medium uppercase tracking-wider text-warn">{t('map.failed')}</p>
             ) : null}
           </div>
         ) : (
           <Empty text={t('map.empty')} />
         )}
-        <div className="mt-2 flex items-center justify-between gap-2 font-mono text-label uppercase text-muted">
-          <span className="min-w-0 truncate">{place || '--'}</span>
-          <span className="shrink-0 tabular-nums">{valid ? `${lat}, ${lon}` : identity.coords || '--'}</span>
+        <div className="mt-2 text-label font-medium uppercase tracking-wider text-muted">
+          <span className="block truncate">{place || '--'}</span>
         </div>
       </Body>
     </Panel>

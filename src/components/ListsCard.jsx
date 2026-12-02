@@ -15,7 +15,7 @@ export default function ListsCard({ lists, asndrop }) {
     );
   }
 
-  if (!lists.supported) {
+  if (!lists.entries.length) {
     return (
       <Panel>
         <Head group={t('lists.group')} title={t('lists.title')} />
@@ -31,18 +31,18 @@ export default function ListsCard({ lists, asndrop }) {
       <Head group={t('lists.group')} title={t('lists.title')} />
       <Body>
         <dl>
-          {(lists.entries || []).map((entry) => (
+          {lists.entries.map((entry) => (
             <Row
               key={entry.id}
               label={entry.label}
-              tone={entry.error ? 'muted' : entry.hit ? 'danger' : 'ok'}
-              value={entry.error ? t('common.fail') : entry.hit ? entry.code || t('signal.hit') : t('signal.clean')}
+              tone={entry.error ? 'muted' : entry.hit ? 'danger' : undefined}
+              value={entry.error ? t('common.fail') : entry.hit ? entry.code : ''}
             />
           ))}
           <Row
             label={t('lists.asnLabel')}
-            tone={asndrop === true ? 'danger' : asndrop === false ? 'ok' : undefined}
-            value={asndrop === true ? t('signal.hit') : asndrop === false ? t('signal.clean') : t('common.fail')}
+            tone={asndrop === true ? 'danger' : undefined}
+            value={asndrop === true ? t('signal.hit') : asndrop === false ? '' : t('common.fail')}
           />
         </dl>
       </Body>

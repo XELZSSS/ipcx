@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../lib/lang.jsx';
 import { runSplit, getCachedSplit } from '../lib/split.js';
-import { Body, Empty, Label, Panel, Skeleton } from './ui.jsx';
+import { Body, Chip, Empty, Head, Label, Panel, Skeleton } from './ui.jsx';
 
 const latencyText = (ms) => (ms < 150 ? 'text-ok' : ms < 400 ? 'text-warn' : 'text-danger');
 
@@ -36,6 +36,7 @@ export default function SplitPanel() {
   if (state.running) {
     return (
       <Panel>
+        <Head group={t('split.group')} title={t('split.title')} />
         <Body>
           <Skeleton lines={6} />
         </Body>
@@ -46,12 +47,13 @@ export default function SplitPanel() {
   if (!state.data) {
     return (
       <Panel>
+        <Head group={t('split.group')} title={t('split.title')} aside={<Chip tone="muted">{t('common.fail')}</Chip>} />
         <Body>
           <Empty text={t('split.failed')} tone="warn" />
           <button
             type="button"
             onClick={() => run(true)}
-            className="mt-2 border border-line px-2 py-1 font-mono text-label uppercase text-muted transition-colors hover:border-accent/60 hover:text-accent"
+            className="mt-2 border border-line px-2 py-1 text-label font-medium text-muted transition-colors hover:border-accent/60 hover:text-accent"
           >
             {t('split.run')}
           </button>
@@ -68,20 +70,26 @@ export default function SplitPanel() {
 
   return (
     <Panel>
+      <Head
+        group={t('split.group')}
+        title={t('split.title')}
+        aside={
+          <>
+            <span className="text-label font-medium uppercase tracking-wider tabular-nums text-muted">
+              {t('split.reach')} {ok}/{total}
+            </span>
+            <button
+              type="button"
+              onClick={() => run(true)}
+              className="border border-line px-2 py-1 text-label font-medium text-muted transition-colors hover:border-accent/60 hover:text-accent"
+            >
+              {t('split.run')}
+            </button>
+          </>
+        }
+      />
       <Body>
-        <div className="mb-3 flex items-center justify-between">
-          <span className="font-mono text-label uppercase tabular-nums text-muted">
-            {t('split.reach')} {ok}/{total}
-          </span>
-          <button
-            type="button"
-            onClick={() => run(true)}
-            className="border border-line px-2 py-1 font-mono text-label uppercase text-muted transition-colors hover:border-accent/60 hover:text-accent"
-          >
-            {t('split.run')}
-          </button>
-        </div>
-        <div className="space-y-3">
+        <div className="grid gap-4 md:grid-cols-2">
           {groups.map((group) =>
             group.items.length ? (
               <div key={group.key}>
@@ -90,12 +98,12 @@ export default function SplitPanel() {
                   {group.items.map((item) => (
                     <div key={item.id} className={`border px-2 py-1.5 ${item.ok ? 'border-line' : 'border-danger/30'}`}>
                       <div className="flex items-baseline justify-between gap-2">
-                        <span className="min-w-0 truncate text-body">{item.label}</span>
-                        <span className={`shrink-0 font-mono text-label tabular-nums ${item.ok ? latencyText(item.ms) : 'text-danger'}`}>
+                        <span className="min-w-0 truncate text-body" title={item.label}>{item.label}</span>
+                        <span className={`shrink-0 font-mono text-meta tabular-nums ${item.ok ? latencyText(item.ms) : 'text-danger'}`}>
                           {item.ok ? `${item.ms}ms` : t('common.fail')}
                         </span>
                       </div>
-                      <div className="mt-0.5 truncate font-mono text-label text-muted">{item.ip || '--'}</div>
+                      <div className="mt-0.5 truncate font-mono text-meta text-muted" title={item.ip || ''}>{item.ip || '--'}</div>
                     </div>
                   ))}
                 </div>

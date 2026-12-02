@@ -1,6 +1,6 @@
 import { DNS_RESOLVERS, LIST_SOURCES } from '../../shared/config.js';
 import { elapsed, json, text } from './upstream.js';
-import { ipv4Long, isV6, normalizeIp, reverseName } from '../../shared/format.js';
+import { ipv4Long, ipv6Big, isV6, normalizeIp, reverseName } from '../../shared/format.js';
 
 const ask = (resolver, name, type, options = {}) =>
   json(`${resolver.endpoint}?name=${name}&type=${type}`, { headers: { accept: resolver.accept }, ...options });
@@ -63,15 +63,13 @@ export async function fetchDns(ip) {
 
 const rangeCache = new Map();
 
-const rangesOf = (url, body) => {
-  const cached = rangeCache.get(url);
-  if (cached && cached.body === body) return cached.ranges;
+const v4Ranges = (body) => {
   const ranges = [];
   for (const line of body.split('\n')) {
     if (!line || line[0] === '#' || line[0] === ';') continue;
     const [rawPrefix, rawCode] = line.split(';');
     const cidr = rawPrefix.trim();
-    if (!cidr) continue;
+    if (!cidr || cidr.includes(':')) continue;
     const [prefix, rawBits = '32'] = cidr.split('/');
     const bits = Number(rawBits);
     if (!Number.isInteger(bits)) continue;
@@ -79,13 +77,34 @@ const rangesOf = (url, body) => {
     const start = (ipv4Long(prefix) & mask) >>> 0;
     ranges.push({ start, end: start + 2 ** (32 - bits) - 1, code: rawCode ? `${cidr} ${rawCode.trim()}` : cidr });
   }
-  ranges.sort((left, right) => left.start - right.start);
-  rangeCache.set(url, { body, ranges });
+  return ranges.sort((left, right) => left.start - right.start);
+};
+
+const v6Ranges = (body) => {
+  const ranges = [];
+  for (const line of body.split('\n')) {
+    if (!line || line[0] === '#' || line[0] === ';') continue;
+    const [rawPrefix, rawCode] = line.split(';');
+    const cidr = rawPrefix.trim();
+    if (!cidr.includes(':')) continue;
+    const [prefix, rawBits = '128'] = cidr.split('/');
+    const bits = Number(rawBits);
+    if (!Number.isInteger(bits)) continue;
+    const start = ipv6Big(prefix);
+    ranges.push({ start, end: start + (1n << BigInt(128 - bits)) - 1n, code: rawCode ? `${cidr} ${rawCode.trim()}` : cidr });
+  }
+  return ranges.sort((left, right) => (left.start < right.start ? -1 : left.start > right.start ? 1 : 0));
+};
+
+const rangesOf = (source, body) => {
+  const cached = rangeCache.get(source.id);
+  if (cached && cached.body === body) return cached.ranges;
+  const ranges = source.family === 6 ? v6Ranges(body) : v4Ranges(body);
+  rangeCache.set(source.id, { body, ranges });
   return ranges;
 };
 
-const hitOf = (ip, ranges) => {
-  const target = ipv4Long(ip);
+const v4Hit = (target, ranges) => {
   let low = 0;
   let high = ranges.length - 1;
   while (low <= high) {
@@ -97,14 +116,31 @@ const hitOf = (ip, ranges) => {
   return '';
 };
 
+const hitOf = (ip, ranges) => {
+  if (!ranges.length) return '';
+  if (isV6(ip)) {
+    const target = ipv6Big(ip);
+    let low = 0;
+    let high = ranges.length - 1;
+    while (low <= high) {
+      const mid = (low + high) >> 1;
+      if (ranges[mid].start > target) high = mid - 1;
+      else if (ranges[mid].end < target) low = mid + 1;
+      else return ranges[mid].code;
+    }
+    return '';
+  }
+  return v4Hit(ipv4Long(ip), ranges);
+};
+
 export async function fetchLists(ip) {
   const started = performance.now();
-  if (isV6(ip)) return { supported: false, ms: elapsed(started), entries: [] };
+  const family = isV6(ip) ? 6 : 4;
   const entries = await Promise.all(
-    LIST_SOURCES.map(async (source) => {
+    LIST_SOURCES.filter((source) => source.family === family).map(async (source) => {
       try {
         const body = await text(source.url, { cacheTtl: source.cacheTtl });
-        const hit = hitOf(ip, rangesOf(source.url, body));
+        const hit = hitOf(ip, rangesOf(source, body));
         return { id: source.id, label: source.label, hit: Boolean(hit), code: hit };
       } catch (error) {
         return { id: source.id, label: source.label, hit: false, code: '', error: error.message };
@@ -112,7 +148,6 @@ export async function fetchLists(ip) {
     }),
   );
   return {
-    supported: true,
     ms: elapsed(started),
     entries,
     hits: entries.filter((entry) => entry.hit).map((entry) => entry.label),

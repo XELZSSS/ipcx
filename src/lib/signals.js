@@ -1,4 +1,4 @@
-import { HOSTING_PATTERN, SIGNAL_WEIGHT } from '../../shared/config.js';
+import { SIGNAL_WEIGHT } from '../../shared/config.js';
 import { isReserved, regionName, uniqueValues } from '../../shared/format.js';
 
 export function buildIdentity({ ip, domain, sources, registry, routing, locale }) {
@@ -32,23 +32,22 @@ const WARN = 'warn';
 const BAD = 'danger';
 const signal = (id, mood, verdict) => ({ id, title: `signal.${id}.title`, mood, verdict });
 
-export function buildSignals({ ip, identity, sources, registry, routing, tor, dns, dnsCross, lists, sfs, webrtc, egress, t }) {
+const NETWORK_TONE = { tor: BAD, vpn: WARN, proxy: WARN, hosting: WARN, mobile: OK, residential: OK };
+
+export function buildSignals({ ip, sources, registry, routing, tor, dns, dnsCross, lists, sfs, webrtc, egress, network, t }) {
   const working = sources.filter((source) => !source.error);
   const exits = uniqueValues(working.map((source) => source.ip));
   const countries = uniqueValues(working.map((source) => source.countryCode && source.countryCode.toUpperCase()));
   const asns = uniqueValues(working.map((source) => source.asn));
-  const organization = [identity.org, identity.holder, identity.networkName].filter(Boolean).join(' ');
-  const hosting = HOSTING_PATTERN.test(organization);
   const reserved = isReserved(ip) || working.some((source) => source.reserved);
   const rpki = routing && !routing.error ? routing.rpki : null;
-  const listed = lists?.supported ? (lists.entries || []).filter((entry) => entry.hit) : [];
-  const failedLists = lists?.supported ? (lists.entries || []).filter((entry) => entry.error) : [];
+  const listed = (lists?.entries || []).filter((entry) => entry.hit);
+  const failedLists = (lists?.entries || []).filter((entry) => entry.error);
   const ptrs = dnsCross?.names || [];
   const asndrop = routing && !routing.error ? routing.asndrop : null;
 
   const rows = [
     signal('tor', !tor || tor.error ? 'muted' : tor.state === 'exit' ? BAD : OK, !tor || tor.error ? 'pending' : tor.state === 'exit' ? 'hit' : 'clean'),
-    signal('hosting', hosting ? WARN : OK, hosting ? 'hit' : 'clean'),
     signal('reserved', reserved ? BAD : OK, reserved ? 'hit' : 'clean'),
     signal(
       'rpki',
@@ -75,8 +74,8 @@ export function buildSignals({ ip, identity, sources, registry, routing, tor, dn
     ),
     signal(
       'lists',
-      !lists || !lists.supported ? 'muted' : listed.length ? BAD : failedLists.length ? WARN : OK,
-      !lists || !lists.supported ? 'pending' : listed.length ? 'hit' : failedLists.length ? 'unknown' : 'clean',
+      !lists ? 'muted' : listed.length ? BAD : failedLists.length ? WARN : OK,
+      !lists ? 'pending' : listed.length ? 'hit' : failedLists.length ? 'unknown' : 'clean',
     ),
     signal(
       'sfs',
@@ -88,6 +87,7 @@ export function buildSignals({ ip, identity, sources, registry, routing, tor, dn
       !webrtc || webrtc.unsupported ? 'muted' : webrtc.leak ? BAD : OK,
       !webrtc || webrtc.unsupported ? 'pending' : webrtc.leak ? 'hit' : 'clean',
     ),
+    signal('network', NETWORK_TONE[network?.type] || (network && !network.error ? OK : 'muted'), network && !network.error ? `type.${network.type}` : 'pending'),
     signal(
       'egress',
       !egress || egress.verdict === 'invalid' ? 'muted' : egress.verdict === 'split' ? WARN : OK,

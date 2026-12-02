@@ -21,7 +21,7 @@ export default function SourceGrid({ sources, onCopy }) {
     <Panel>
       <Head group={t('sources.group')} title={t('sources.title')} />
       <Body>
-        <div className={`${GRID} hidden border-b border-line pb-1 font-mono text-label uppercase text-muted sm:grid`}>
+        <div className={`${GRID} hidden border-b border-line pb-1 text-label font-medium uppercase tracking-wider text-muted sm:grid`}>
           <span>{t('sources.colSource')}</span>
           <span>{t('sources.colIp')}</span>
           <span>{t('sources.colPlace')}</span>
@@ -32,7 +32,7 @@ export default function SourceGrid({ sources, onCopy }) {
           {sources.map((row) => (
             <li
               key={row.id}
-              className="grid grid-cols-1 gap-1 border-b border-line/40 py-2 font-mono text-body last:border-0 sm:grid-cols-[1fr_1.1fr_1.6fr_0.8fr_3rem] sm:gap-2"
+              className="grid grid-cols-1 gap-1 border-b border-line/40 py-2 text-body last:border-0 sm:grid-cols-[1fr_1.1fr_1.6fr_0.8fr_3rem] sm:gap-2"
             >
               <span className="flex items-center gap-1.5">
                 <span className={`h-1 w-1 shrink-0 ${row.error ? 'bg-danger' : 'bg-ok'}`} />
@@ -42,7 +42,7 @@ export default function SourceGrid({ sources, onCopy }) {
                 {row.error ? (
                   <span className="text-danger">{t('common.fail')}</span>
                 ) : (
-                  <button type="button" onClick={() => onCopy(row.ip)} className="truncate text-left transition-colors hover:text-accent">
+                  <button type="button" onClick={() => onCopy(row.ip)} className="truncate text-left text-ink transition-colors hover:text-accent">
                     {row.ip}
                   </button>
                 )}

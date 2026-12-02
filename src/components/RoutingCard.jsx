@@ -39,8 +39,7 @@ export default function RoutingCard({ routing }) {
             ) : null}
             {rpki ? <Chip tone={rpki.tone}>{t(rpki.labelKey)}</Chip> : null}
             {routing.observed?.moas ? <Chip tone="warn">{t('routing.multiOrigin')}</Chip> : null}
-            {routing.country ? <Chip>{routing.country}</Chip> : null}
-            {routing.ms ? <span className="font-mono text-label uppercase text-muted">{routing.ms}ms</span> : null}
+            {routing.ms ? <span className="font-mono text-label tabular-nums text-muted">{routing.ms}ms</span> : null}
           </>
         }
       />
@@ -54,9 +53,7 @@ export default function RoutingCard({ routing }) {
             <dl className="mt-3 grid gap-x-8 md:grid-cols-2">
               <Row label={t('field.asnNumber')} value={routing.asn ? `AS${routing.asn}` : ''} />
               <Row label={t('field.announcer')} value={routing.holder} mono={false} />
-              <Row label={t('field.observed')} value={routing.observed?.count ? routing.observed.count : ''} />
               <Row label={t('field.authorization')} value={authorization} />
-              <Row label={t('field.registration')} value={routing.irr?.total || ''} />
             </dl>
 
             {origins.length ? (

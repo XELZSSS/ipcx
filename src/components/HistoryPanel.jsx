@@ -25,7 +25,7 @@ export default function HistoryPanel({ snapshots, onSave, onRemove, canSave }) {
         type="button"
         onClick={() => (side === 'A' ? setLeftId(id) : setRightId(id))}
         aria-pressed={active}
-        className={`border px-1.5 py-0.5 font-mono text-label uppercase transition-colors ${
+        className={`border px-1.5 py-0.5 text-label font-medium transition-colors ${
           active ? 'border-accent text-accent' : 'border-line text-muted hover:text-ink'
         }`}
       >
@@ -46,7 +46,7 @@ export default function HistoryPanel({ snapshots, onSave, onRemove, canSave }) {
                 type="button"
                 onClick={onSave}
                 disabled={!canSave}
-                className="border border-accent bg-accent px-2 py-1 font-mono text-label uppercase text-canvas transition-colors hover:bg-accent/85 disabled:opacity-40"
+                className="border border-accent bg-accent px-2 py-1 text-label font-medium text-canvas transition-colors hover:bg-accent/85 disabled:opacity-40"
               >
                 {t('history.save')}
               </button>
@@ -59,7 +59,7 @@ export default function HistoryPanel({ snapshots, onSave, onRemove, canSave }) {
                   <li key={item.id} className="flex items-center gap-1.5 border-b border-line/50 py-1.5 last:border-0">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-mono text-body">{item.facts?.ip || item.label || '--'}</span>
-                      <span className="block font-mono text-label uppercase text-muted">
+                      <span className="block font-mono text-meta text-muted">
                         {new Date(item.at).toLocaleString(undefined, { hour12: false })} · {item.facts?.score || '--'}
                       </span>
                     </span>
@@ -68,7 +68,7 @@ export default function HistoryPanel({ snapshots, onSave, onRemove, canSave }) {
                     <button
                       type="button"
                       onClick={() => remove(item.id)}
-                      className="border border-line px-1.5 py-0.5 font-mono text-label uppercase text-muted transition-colors hover:border-danger/60 hover:text-danger"
+                      className="border border-line px-1.5 py-0.5 text-label font-medium text-muted transition-colors hover:border-danger/60 hover:text-danger"
                     >
                       {t('history.remove')}
                     </button>
@@ -94,9 +94,9 @@ export default function HistoryPanel({ snapshots, onSave, onRemove, canSave }) {
               <ul>
                 {diff.map((row) => (
                   <li key={row.key} className="grid grid-cols-[5rem_1fr_1fr] items-baseline gap-2 border-b border-line/50 py-1.5 last:border-0">
-                    <span className="font-mono text-label uppercase text-muted">{t(`history.field.${row.labelKey}`)}</span>
-                    <span className={`break-all font-mono text-body ${row.changed ? 'text-muted line-through' : 'text-muted'}`}>{row.left}</span>
-                    <span className={`break-all font-mono text-body ${row.changed ? 'text-accent' : 'text-muted'}`}>{row.right}</span>
+                    <span className="text-label font-medium uppercase tracking-wider text-muted">{t(`history.field.${row.labelKey}`)}</span>
+                    <span className={`break-all font-mono text-body ${row.changed ? 'text-muted line-through' : 'text-ink/80'}`}>{row.left}</span>
+                    <span className={`break-all font-mono text-body ${row.changed ? 'text-accent' : 'text-ink/80'}`}>{row.right}</span>
                   </li>
                 ))}
               </ul>

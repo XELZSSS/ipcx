@@ -30,10 +30,10 @@ export function toMarkdown({ identity, signals, score, report, t }) {
     score.penalties.forEach((item) => lines.push(`- ${item.title}: ${item.verdict} (-${item.deduction})`));
     lines.push('');
   }
-  if (report.lists?.supported) {
+  if (report.lists?.entries?.length) {
     lines.push(`## ${t('report.lists')}`);
     lines.push('');
-    (report.lists.entries || []).forEach((entry) =>
+    report.lists.entries.forEach((entry) =>
       lines.push(`- ${entry.label}: ${entry.error ? t('common.fail') : entry.hit ? entry.code || 'hit' : '-'}`),
     );
     lines.push('');

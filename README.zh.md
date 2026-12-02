@@ -40,7 +40,7 @@ npm run deploy    # 发布到 Cloudflare Pages
 | `/api/registry?ip=` | 注册局、RDAP 记录、持有者与滥用联系人 |
 | `/api/routing?ip=` | 前缀、起源 AS、授权与登记记录、路由校验结论、邻居、AS 名单命中 |
 | `/api/dns?ip=` | 反向解析、解析器交叉、正向确认、名单命中 |
-| `/api/threat?ip=` | Tor 出口列表命中与 StopForumSpam 记录 |
+| `/api/threat?ip=` | Tor 出口列表命中、StopForumSpam 记录与网络类型（VPN、代理、Tor、机房、移动、住宅） |
 | `/api/risk?ip=` | 精简地理 + 名单标记 + 分数，供批量查询 |
 | `/api/resolve?domain=` | A / AAAA 解析 |
 | `/api/asn?asn=` | AS 持有者、注册局、宣告前缀、邻居 |
@@ -54,7 +54,8 @@ npm run deploy    # 发布到 Cloudflare Pages
 - **地理** — ipwho.is（1000/日）、ip.sb、geojs.io
 - **注册** — IANA RDAP bootstrap 定位，直连五家 RIR
 - **路由** — BGPKIT v4（匿名、无配额）
-- **名单** — Spamhaus DROP、ASN-DROP、FireHOL L1，每小时拉取后在边缘本地匹配
+- **名单** — Spamhaus DROP、DROPv6、ASN-DROP、FireHOL L1，每小时拉取后在边缘本地匹配，IPv4 与 IPv6 同时覆盖
+- **网络类型** — proxycheck.io v3 与 ip-api.com，均免密钥、支持 IPv4/IPv6
 - **信誉与探测** — Tor 出口列表、StopForumSpam、Globalping
 
 所有调用都在 Pages Functions 内完成，单个上游失败只标记自己的卡片
@@ -69,7 +70,7 @@ npm run deploy    # 发布到 Cloudflare Pages
 
 ## 限制
 
-- 名单匹配仅覆盖 IPv4；保留地址跳过全球探测
+- 名单匹配 IPv4 走 DROP 与 FireHOL L1、IPv6 走 DROPv6；保留地址跳过全球探测
 - 全球探测未鉴权额度为 250 次/小时、每次最多 50 个探针
 - 60 秒边缘缓存会让重复查询拿到同一份结果
 - 批量上限 40 个地址、4 个并发；快照存本地，最多 12 条

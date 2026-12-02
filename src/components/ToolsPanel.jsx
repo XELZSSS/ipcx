@@ -6,12 +6,12 @@ import { analyzeSubnet } from '../lib/subnet.js';
 import { download } from '../lib/report.js';
 import { Body, Chip, Head, Panel, Row } from './ui.jsx';
 
-const COLUMNS = ['tools.colIp', 'tools.colPlace', 'tools.colAsn', 'tools.colOrg', 'tools.colRisk', 'tools.colFlags'];
+const COLUMNS = ['tools.colIp', 'tools.colPlace', 'tools.colAsn', 'tools.colOrg', 'tools.colNetwork', 'tools.colRisk', 'tools.colFlags'];
 const SAMPLES = ['8.8.8.0/24', '1.1.1.0/24', '2001:4860::/32', '192.168.1.0/24', '10.0.0.0/8'];
 
 const flagsOf = (row, t) => (row.flags || []).map((flag) => t(`flag.${flag}`)).join(' / ');
 
-const CSV_HEADER = 'ip,country,city,asn,org,score,flags';
+const CSV_HEADER = 'ip,country,city,asn,org,network,score,flags';
 
 function toCsv(rows, t) {
   const cell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
@@ -20,7 +20,7 @@ function toCsv(rows, t) {
     .filter((row) => !row.error && !row.pending)
     .forEach((row) => {
       lines.push(
-        [cell(row.ip), cell(row.countryCode), cell(row.city), cell(row.asn), cell(row.org), cell(row.score), cell(flagsOf(row, t))].join(','),
+        [cell(row.ip), cell(row.countryCode), cell(row.city), cell(row.asn), cell(row.org), cell(row.network), cell(row.score), cell(flagsOf(row, t))].join(','),
       );
     });
   return lines.join('\n');
@@ -68,14 +68,14 @@ export default function ToolsPanel() {
           title={t('tools.batch')}
           aside={
             <>
-              <span className="font-mono text-label uppercase text-muted">
+              <span className="text-label font-medium uppercase tracking-wider text-muted">
                 {rows.length ? `${rows.filter((row) => !row.pending && !row.error).length}/${rows.length}` : t('tools.batchLimit')}
               </span>
               {rows.length ? (
                 <button
                   type="button"
                   onClick={() => download('ipcx-batch.csv', toCsv(rows, t), 'text/csv;charset=utf-8')}
-                  className="border border-line px-2 py-1 font-mono text-label uppercase text-muted transition-colors hover:border-accent/60 hover:text-accent"
+                  className="border border-line px-2 py-1 text-label font-medium text-muted transition-colors hover:border-accent/60 hover:text-accent"
                 >
                   {t('tools.exportCsv')}
                 </button>
@@ -97,7 +97,7 @@ export default function ToolsPanel() {
               type="button"
               onClick={run}
               disabled={busy}
-              className="inline-flex h-9 items-center border border-accent bg-accent px-3 font-mono text-body text-canvas transition-colors hover:bg-accent/85 disabled:opacity-40"
+              className="inline-flex h-9 items-center border border-accent bg-accent px-3 text-label font-medium text-canvas transition-colors hover:bg-accent/85 disabled:opacity-40"
             >
               {busy ? t('tools.running') : t('tools.run')}
             </button>
@@ -106,7 +106,7 @@ export default function ToolsPanel() {
             <div className="mt-3 overflow-x-auto">
               <table className="w-full min-w-[42rem] border-collapse font-mono text-body">
                 <thead>
-                  <tr className="border-b border-line text-left font-mono text-label uppercase text-muted">
+                  <tr className="border-b border-line text-left text-label font-medium uppercase tracking-wider text-muted">
                     {COLUMNS.map((column) => (
                       <th key={column} className="py-1.5 pr-3 font-normal">
                         {t(column)}
@@ -117,13 +117,14 @@ export default function ToolsPanel() {
                 <tbody>
                   {rows.map((row) => (
                     <tr key={row.ip} className="border-b border-line/40">
-                      <td className="py-1.5 pr-3 tabular-nums">{row.ip}</td>
+                      <td className="py-1.5 pr-3 tabular-nums text-ink">{row.ip}</td>
                       <td className="py-1.5 pr-3 text-muted">
                         {row.pending ? t('tools.running') : row.error ? t('tools.batchFailed') : [regionName(row.countryCode) || row.country, row.city].filter(Boolean).join(' · ') || '--'}
                       </td>
-                      <td className="py-1.5 pr-3 text-muted">{row.asn || '--'}</td>
+                      <td className="py-1.5 pr-3 text-ink/80">{row.asn || '--'}</td>
                       <td className="max-w-[12rem] truncate py-1.5 pr-3 text-muted">{row.org || '--'}</td>
-                      <td className={`py-1.5 pr-3 tabular-nums ${row.score <= 54 ? 'text-danger' : row.score <= 74 ? 'text-warn' : 'text-muted'}`}>
+                      <td className="py-1.5 pr-3 text-muted">{row.pending ? '--' : row.network ? t(`signal.type.${row.network}`) : '--'}</td>
+                      <td className={`py-1.5 pr-3 tabular-nums ${row.score <= 54 ? 'text-danger' : row.score <= 74 ? 'text-warn' : 'text-ink/80'}`}>
                         {row.pending ? '--' : row.score ?? '--'}
                       </td>
                       <td className="py-1.5 text-muted">{row.pending ? '' : flagsOf(row, t) || '--'}</td>
@@ -153,7 +154,7 @@ export default function ToolsPanel() {
                   key={sample}
                   type="button"
                   onClick={() => setSubnet(sample)}
-                  className="border border-line px-1.5 py-1 font-mono text-label uppercase text-muted transition-colors hover:border-accent/60 hover:text-accent"
+              className="border border-line px-1.5 py-1 text-label font-medium text-muted transition-colors hover:border-accent/60 hover:text-accent"
                 >
                   {sample}
                 </button>

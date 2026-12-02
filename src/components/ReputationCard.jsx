@@ -15,6 +15,8 @@ export default function ReputationCard({ tor, sfs }) {
     );
   }
 
+  const sfsValue = !sfs || sfs.error ? t('common.fail') : sfs.appears ? `${sfs.frequency}×` : '';
+
   return (
     <Panel>
       <Head group={t('reputation.group')} title={t('reputation.title')} />
@@ -22,14 +24,10 @@ export default function ReputationCard({ tor, sfs }) {
         <dl>
           <Row
             label={t('reputation.tor')}
-            tone={!tor || tor.error ? 'muted' : tor.state === 'exit' ? 'danger' : 'ok'}
-            value={!tor || tor.error ? t('common.fail') : tor.state === 'exit' ? t('signal.hit') : t('signal.clean')}
+            tone={!tor || tor.error ? 'muted' : tor.state === 'exit' ? 'danger' : undefined}
+            value={!tor || tor.error ? t('common.fail') : tor.state === 'exit' ? t('signal.hit') : ''}
           />
-          <Row
-            label={t('reputation.sfs')}
-            tone={!sfs || sfs.error ? 'muted' : sfs.appears ? 'danger' : 'ok'}
-            value={!sfs || sfs.error ? t('common.fail') : sfs.appears ? `${sfs.frequency}×` : t('signal.clean')}
-          />
+          <Row label={t('reputation.sfs')} tone={!sfs || sfs.error ? 'muted' : sfs.appears ? 'danger' : undefined} value={sfsValue} />
           <Row label={t('field.lastSeen')} value={sfs?.lastSeen} />
         </dl>
       </Body>

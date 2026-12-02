@@ -40,7 +40,7 @@ export function Head({ group, title, aside }) {
     <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line px-4 py-3 md:px-5">
       {group ? (
         <>
-          <span className="font-mono text-label uppercase text-muted">{group}</span>
+          <span className="text-label font-medium uppercase tracking-wider text-muted">{group}</span>
           <span className="h-3 w-px bg-line" />
         </>
       ) : null}
@@ -58,9 +58,9 @@ export function Section({ index, title, note, children }) {
   return (
     <section>
       <div className="flex items-baseline gap-2.5">
-        <span className="font-mono text-label text-accent">{index}</span>
+        <span className="font-mono text-label font-medium text-accent">{index}</span>
         <h3 className="text-subhead font-semibold leading-none">{title}</h3>
-        {note ? <span className="ml-auto font-mono text-label uppercase text-muted">{note}</span> : null}
+        {note ? <span className="text-label font-medium uppercase tracking-wider text-muted">{note}</span> : null}
       </div>
       <div className="mt-3">{children}</div>
     </section>
@@ -68,13 +68,13 @@ export function Section({ index, title, note, children }) {
 }
 
 export function Label({ children, className = '' }) {
-  return <p className={`font-mono text-label uppercase text-muted ${className}`}>{children}</p>;
+  return <p className={`text-label font-medium uppercase tracking-wider text-muted ${className}`}>{children}</p>;
 }
 
 export function Chip({ children, tone = 'muted', className = '' }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 border px-2 py-1 font-mono text-label uppercase leading-none ${CHIP[tone]} ${className}`}
+      className={`inline-flex items-center gap-1 border px-2 py-1 text-label font-medium leading-none ${CHIP[tone]} ${className}`}
     >
       {children}
     </span>
@@ -85,9 +85,9 @@ export function Row({ label, value, mono = true, tone, copy }) {
   const t = useT();
   return (
     <div className="flex items-baseline justify-between gap-3 border-b border-line/50 py-2 last:border-0">
-      <dt className="w-28 shrink-0 font-mono text-label uppercase text-muted">{label}</dt>
+      <dt className="w-24 shrink-0 text-label font-medium uppercase tracking-wider text-muted">{label}</dt>
       <dd className={`min-w-0 flex-1 break-words text-right text-data ${mono ? 'font-mono tabular-nums' : ''} ${tone ? TONE_TEXT[tone] : ''}`}>
-        {value || <span className="text-muted/50">--</span>}
+        {value || <span className="text-muted/70">--</span>}
         {copy ? (
           <button type="button" onClick={() => copy(value)} className="ml-2 inline-flex align-middle text-muted transition-colors hover:text-accent" aria-label={t('common.copy')}>
             <CopyIcon className="h-3 w-3" />
@@ -111,26 +111,13 @@ export function Skeleton({ lines = 4 }) {
     </div>
   );
 }
-
-export function Stat({ label, value, sub, mono = true }) {
-  return (
-    <div className="bg-panel px-3.5 py-3">
-      <div className="font-mono text-label uppercase text-muted">{label}</div>
-      <div className={`mt-1 truncate text-headline leading-none ${mono ? 'font-mono tabular-nums' : ''}`} title={value}>
-        {value || '--'}
-      </div>
-      {sub ? <div className="mt-1 truncate font-mono text-label text-muted/70">{sub}</div> : null}
-    </div>
-  );
-}
-
 export function CopyButton({ value, onCopy, className = '' }) {
   const t = useT();
   return (
     <button
       type="button"
       onClick={() => onCopy(value)}
-      className={`inline-flex items-center gap-1.5 border border-line px-2.5 py-1.5 font-mono text-label uppercase text-muted transition-colors hover:border-accent/60 hover:text-accent ${className}`}
+      className={`inline-flex items-center gap-1.5 border border-line px-2.5 py-1.5 text-label font-medium uppercase tracking-wider text-muted transition-colors hover:border-accent/60 hover:text-accent ${className}`}
     >
       <CopyIcon className="h-3 w-3" />
       {t('common.copy')}

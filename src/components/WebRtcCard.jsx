@@ -39,7 +39,7 @@ export default function WebRtcCard({ webrtc }) {
             ))}
           </div>
         ) : (
-          <p className="font-mono text-label uppercase text-muted">--</p>
+          <p className="text-label font-medium uppercase tracking-wider text-muted">--</p>
         )}
       </Body>
     </Panel>

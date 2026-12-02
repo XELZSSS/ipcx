@@ -11,7 +11,7 @@ export default function GlobalProbeCard({ probe }) {
       <Panel>
         <Head group={t('probe.group')} title={t('probe.title')} aside={probe?.state === 'fail' ? <Chip tone="muted">{t('common.fail')}</Chip> : null} />
         <Body>
-          <p className="font-mono text-label uppercase text-muted">--</p>
+          <p className="text-label font-medium uppercase tracking-wider text-muted">--</p>
         </Body>
       </Panel>
     );
@@ -28,8 +28,9 @@ export default function GlobalProbeCard({ probe }) {
     );
   }
 
-  const tone = !data.reachable ? 'muted' : data.split ? 'warn' : 'ok';
-  const label = !data.reachable ? t('signal.pending') : data.split ? t('probe.split') : t('probe.uniform');
+  const unreachable = !data.reachable;
+  const tone = unreachable ? 'danger' : data.split ? 'warn' : 'ok';
+  const label = unreachable ? t('probe.unreachable') : data.split ? t('probe.split') : t('probe.uniform');
 
   return (
     <Panel>
@@ -42,7 +43,7 @@ export default function GlobalProbeCard({ probe }) {
                 <span className="w-5 shrink-0">{flagOf(item.country)}</span>
                 <span className="min-w-0 flex-1 truncate">{item.city || item.country}</span>
                 <span className="max-w-[46%] shrink-0 truncate text-muted">{item.ip || '--'}</span>
-                <span className="w-11 shrink-0 text-right tabular-nums">{item.avg != null ? `${item.avg.toFixed(0)}ms` : '--'}</span>
+                <span className="w-11 shrink-0 text-right tabular-nums">{item.avg != null ? `${item.avg.toFixed(0)}ms` : t('probe.loss')}</span>
               </div>
               <div className="mt-1 h-[3px] w-full bg-line/50">
                 <div
@@ -53,7 +54,7 @@ export default function GlobalProbeCard({ probe }) {
             </li>
           ))}
         </ul>
-        <p className="mt-2 font-mono text-label tabular-nums text-muted">
+        <p className="mt-2 text-meta tabular-nums text-muted">
           {data.reachable}/{data.total}
           {data.split ? ` · ${data.ips.length} IP` : ''}
         </p>

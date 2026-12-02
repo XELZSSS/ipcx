@@ -1,6 +1,3 @@
-export const HOSTING_PATTERN =
-  /(cloud|hosting|datacenter|data center|colo|vps|virtual|server|digitalocean|linode|akamai|amazon|aws|google|microsoft|azure|oracle|ovh|hetzner|contabo|vultr|scaleway|leaseweb|alibaba|aliyun|tencent|huawei|ucloud|m247|datacamp|psychz|choopa|quadranet|hivelocity|equinix|rackspace|bytedance|byted)/i;
-
 export const SIGNAL_WEIGHT = { danger: 16, warn: 7 };
 
 export const EGRESS_PROBES = [
@@ -27,8 +24,9 @@ export const DNS_RESOLVERS = [
 ];
 
 export const LIST_SOURCES = [
-  { id: 'drop', label: 'Spamhaus DROP', url: 'https://www.spamhaus.org/drop/drop.txt', cacheTtl: 3600 },
-  { id: 'firehol', label: 'FireHOL L1', url: 'https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/firehol_level1.netset', cacheTtl: 3600 },
+  { id: 'drop', label: 'Spamhaus DROP', url: 'https://www.spamhaus.org/drop/drop.txt', family: 4, cacheTtl: 3600 },
+  { id: 'dropv6', label: 'Spamhaus DROPv6', url: 'https://www.spamhaus.org/drop/dropv6.txt', family: 6, cacheTtl: 3600 },
+  { id: 'firehol', label: 'FireHOL L1', url: 'https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/firehol_level1.netset', family: 4, cacheTtl: 3600 },
 ];
 
 export const ASNDROP_URL = 'https://www.spamhaus.org/drop/asndrop.json';

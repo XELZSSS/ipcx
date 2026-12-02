@@ -4,10 +4,10 @@ import { Body, Chip, Head, Panel, Skeleton, TONE_BAR, TONE_DOT, TONE_TEXT } from
 const scoreTone = (score) => (score >= 90 ? 'ok' : score >= 55 ? 'warn' : 'danger');
 
 const GROUPS = [
-  { key: 'identity', ids: ['exit', 'country', 'asn', 'hosting', 'reserved'] },
+  { key: 'identity', ids: ['exit', 'country', 'asn', 'reserved'] },
   { key: 'routing', ids: ['rpki', 'asndrop', 'registry'] },
   { key: 'dns', ids: ['dns', 'fcrdns'] },
-  { key: 'threat', ids: ['tor', 'lists', 'sfs'] },
+  { key: 'threat', ids: ['tor', 'network', 'lists', 'sfs'] },
   { key: 'local', ids: ['egress', 'webrtc'] },
 ];
 
@@ -53,15 +53,15 @@ export default function SignalBoard({ signals, score }) {
             if (!rows.length) return null;
             return (
               <div key={group.key}>
-                <p className="border-b border-line pb-1 font-mono text-label uppercase text-muted">{t(`signal.group.${group.key}`)}</p>
+                <p className="border-b border-line pb-1 text-label font-medium uppercase tracking-wider text-muted">{t(`signal.group.${group.key}`)}</p>
                 <ul>
                   {rows.map((signal) => (
                     <li key={signal.id} className="flex items-baseline justify-between gap-3 border-b border-line/40 py-1.5 last:border-0">
                       <span className="flex min-w-0 items-center gap-1.5">
                         <span className={`h-1 w-1 shrink-0 ${TONE_DOT[signal.tone]}`} />
-                        <span className="truncate font-mono text-body">{signal.title}</span>
+                        <span className="truncate text-body">{signal.title}</span>
                       </span>
-                      <span className={`shrink-0 font-mono text-body ${TONE_TEXT[signal.tone]}`}>{signal.verdict}</span>
+                      <span className={`shrink-0 text-body font-medium ${TONE_TEXT[signal.tone]}`}>{signal.verdict}</span>
                     </li>
                   ))}
                 </ul>

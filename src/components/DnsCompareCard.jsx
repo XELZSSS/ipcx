@@ -32,8 +32,7 @@ export default function DnsCompareCard({ dnsCross }) {
         }
       />
       <Body>
-        <p className="break-all font-mono text-body text-muted">{dnsCross.name}</p>
-        <ul className="mt-2">
+        <ul>
           {(dnsCross.resolvers || []).map((resolver) => (
             <li key={resolver.id} className="flex items-baseline gap-2 border-b border-line/40 py-2 font-mono text-body last:border-0">
               <span className={`h-1 w-1 shrink-0 ${resolver.error || resolver.status === 3 ? 'bg-muted' : 'bg-ok'}`} />

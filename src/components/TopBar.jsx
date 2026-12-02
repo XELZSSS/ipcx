@@ -47,7 +47,7 @@ export default function TopBar({
   }, [palette, langMenu]);
 
   const action =
-    'inline-flex h-9 w-9 items-center justify-center border border-line font-mono text-label uppercase text-muted transition-colors hover:border-ink/40 hover:text-ink disabled:opacity-40';
+    'inline-flex h-9 w-9 items-center justify-center border border-line text-label font-medium uppercase text-muted transition-colors hover:border-ink/40 hover:text-ink disabled:opacity-40';
 
   return (
     <header className="shrink-0 border-b border-line bg-canvas pr-[var(--scrollbar,0px)]">
@@ -71,7 +71,7 @@ export default function TopBar({
           <button
             type="submit"
             disabled={scanning}
-            className="inline-flex h-9 shrink-0 items-center justify-center border border-accent bg-accent px-3.5 font-mono text-label uppercase text-canvas transition-colors hover:bg-accent/85 disabled:opacity-40"
+            className="inline-flex h-9 shrink-0 items-center justify-center border border-accent bg-accent px-3.5 text-label font-medium text-canvas transition-colors hover:bg-accent/85 disabled:opacity-40"
           >
             {scanning ? t('topbar.searching') : t('topbar.search')}
           </button>
@@ -95,7 +95,7 @@ export default function TopBar({
               aria-label={t('locale.title')}
               aria-expanded={langMenu}
               title={t('locale.title')}
-              className="inline-flex h-9 w-9 items-center justify-center border border-line font-mono text-label uppercase text-muted transition-colors hover:border-ink/40 hover:text-ink"
+              className="inline-flex h-9 w-9 items-center justify-center border border-line text-label font-medium uppercase text-muted transition-colors hover:border-ink/40 hover:text-ink"
             >
               {locale.toUpperCase()}
             </button>
@@ -123,7 +123,7 @@ export default function TopBar({
                     >
                       <span className="text-body">{item.label}</span>
                       {item.id === locale ? (
-                        <span className="ml-auto font-mono text-label uppercase text-accent">{t('accent.current')}</span>
+                        <span className="ml-auto text-label font-medium uppercase text-accent">{t('accent.current')}</span>
                       ) : null}
                     </button>
                   ))}
@@ -174,7 +174,7 @@ export default function TopBar({
                       />
                       <span className="text-body">{t(`accent.${item.id}`)}</span>
                       {item.id === current ? (
-                        <span className="ml-auto font-mono text-label uppercase text-accent">{t('accent.current')}</span>
+                        <span className="ml-auto text-label font-medium uppercase text-accent">{t('accent.current')}</span>
                       ) : null}
                     </button>
                   ))}

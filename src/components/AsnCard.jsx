@@ -38,12 +38,12 @@ export default function AsnCard({ profile }) {
                 <Chip tone="accent">{profile.asn}</Chip>
                 <Chip tone={profile.announced ? 'muted' : 'warn'}>{profile.announced ? t('asn.announced') : t('asn.notAnnounced')}</Chip>
                 {profile.asndrop ? <Chip tone="danger">{t('signal.hit')}</Chip> : null}
-                <span className="font-mono text-label uppercase text-muted">{profile.ms}ms</span>
+                <span className="font-mono text-label tabular-nums text-muted">{profile.ms}ms</span>
               </>
             }
           />
           <Body>
-            <p className="break-all font-mono text-subhead leading-tight">{profile.holder || t('asn.unnamed')}</p>
+            <p className="break-all text-subhead leading-tight">{profile.holder || t('asn.unnamed')}</p>
             <dl className="mt-3 grid gap-x-8 md:grid-cols-2">
               <Row label={t('field.announcedPrefixes')} value={(profile.prefixes || []).length} />
               <Row label={t('field.neighbours')} value={Object.values(profile.neighbours?.counts || {}).reduce((total, value) => total + value, 0)} />
@@ -58,7 +58,7 @@ export default function AsnCard({ profile }) {
                     <Chip key={prefix}>{prefix}</Chip>
                   ))}
                   {(profile.prefixes || []).length > 24 ? (
-                    <span className="font-mono text-label text-muted">+{profile.prefixes.length - 24}</span>
+                    <span className="font-mono text-meta text-muted">+{profile.prefixes.length - 24}</span>
                   ) : null}
                 </div>
               </div>

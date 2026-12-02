@@ -26,6 +26,7 @@ import GlobalProbeCard from './components/GlobalProbeCard.jsx';
 import HistoryPanel from './components/HistoryPanel.jsx';
 import IdentityHero from './components/IdentityHero.jsx';
 import ListsCard from './components/ListsCard.jsx';
+import NetworkCard from './components/NetworkCard.jsx';
 import RegistryCard from './components/RegistryCard.jsx';
 import ReputationCard from './components/ReputationCard.jsx';
 import ResolveCard from './components/ResolveCard.jsx';
@@ -56,6 +57,7 @@ const EMPTY = {
   sfs: null,
   webrtc: null,
   asn: null,
+  network: null,
   domainInfo: null,
 };
 
@@ -69,9 +71,8 @@ const TABS = [
 
 const PERSISTENT = ['tools', 'history'];
 
-const SPLIT = 'grid gap-4 lg:grid-cols-3';
-const PAIR = 'grid gap-4 lg:grid-cols-2';
-const WIDE = 'lg:col-span-2';
+const PAIR = 'grid gap-4 md:grid-cols-2';
+const TRIPLE = 'grid gap-4 md:grid-cols-2 lg:grid-cols-3';
 
 const retryOnce = async (job) => {
   try {
@@ -353,7 +354,6 @@ export default function App() {
       report.sources
         ? buildSignals({
             ip: report.ip,
-            identity,
             sources: report.sources,
             registry: report.registry,
             routing: report.routing,
@@ -361,6 +361,7 @@ export default function App() {
             dns: report.dns,
             dnsCross: report.dnsCross,
             lists: report.lists,
+            network: report.network,
             sfs: report.sfs,
             webrtc: report.webrtc,
             egress: egress && egress.state === 'done' ? egress : null,
@@ -405,19 +406,17 @@ export default function App() {
     profile: (
       <div className="space-y-6">
         <IdentityHero identity={identity} onCopy={copy} />
-        <Section index="01" title={t('section.map')}>
-          <Suspense fallback={<div className="h-80 w-full border border-line bg-panel" />}>
-            <MapCard identity={identity} theme={theme} />
-          </Suspense>
+        <Section index="01" title={t('section.registry')}>
+          <div className={PAIR}>
+            <RegistryCard registry={report.registry} onCopy={copy} />
+            <Suspense fallback={<div className="h-96 w-full border border-line bg-panel" />}>
+              <MapCard identity={identity} theme={theme} />
+            </Suspense>
+          </div>
         </Section>
-        <Section index="02" title={t('section.registry')}>
-          <RegistryCard registry={report.registry} onCopy={copy} />
-        </Section>
-        <Section index="03" title={t('section.routing')}>
-          <div className={SPLIT}>
-            <div className={WIDE}>
-              <RoutingCard routing={report.routing} />
-            </div>
+        <Section index="02" title={t('section.routing')}>
+          <div className={PAIR}>
+            <RoutingCard routing={report.routing} />
             <TopologyCard neighbours={report.routing?.neighbours} asn={routedAsn} />
           </div>
         </Section>
@@ -428,11 +427,12 @@ export default function App() {
         <Section index="01" title={t('section.verdict')}>
           <SignalBoard signals={signals} score={score} />
         </Section>
-        <Section index="02" title={t('section.reputation')}>
-          <ReputationCard tor={report.tor} sfs={report.sfs} />
-        </Section>
-        <Section index="03" title={t('section.lists')}>
-          <ListsCard lists={report.lists} asndrop={report.routing?.asndrop} />
+        <Section index="02" title={t('section.threat')}>
+          <div className={TRIPLE}>
+            <NetworkCard network={report.network} />
+            <ReputationCard tor={report.tor} sfs={report.sfs} />
+            <ListsCard lists={report.lists} asndrop={report.routing?.asndrop} />
+          </div>
         </Section>
       </div>
     ),
@@ -444,24 +444,20 @@ export default function App() {
             <DnsCompareCard dnsCross={report.dnsCross} />
           </div>
         </Section>
-        <Section index="02" title={t('section.sources')}>
-          <SourceGrid sources={report.sources} onCopy={copy} />
+        <Section index="02" title={t('section.egress')}>
+          <div className={PAIR}>
+            <EgressCard egress={egress} />
+            <WebRtcCard webrtc={report.webrtc} />
+          </div>
         </Section>
         <Section index="03" title={t('section.split')}>
-          <div className="space-y-3">
-            <SplitPanel />
-          </div>
+          <SplitPanel />
         </Section>
         <Section index="04" title={t('section.reachability')}>
-          <div className="space-y-3">
-            <GlobalProbeCard probe={probe} />
-          </div>
+          <GlobalProbeCard probe={probe} />
         </Section>
-        <Section index="05" title={t('section.egress')}>
-          <div className="space-y-3">
-            <WebRtcCard webrtc={report.webrtc} />
-            <EgressCard egress={egress} />
-          </div>
+        <Section index="05" title={t('section.sources')}>
+          <SourceGrid sources={report.sources} onCopy={copy} />
         </Section>
       </div>
     ),

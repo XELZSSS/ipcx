@@ -25,7 +25,7 @@ export default function RegistryCard({ registry, onCopy }) {
         aside={
           <>
             {registry.handle ? <Chip>{registry.handle}</Chip> : null}
-            {registry.ms ? <span className="font-mono text-label uppercase text-muted">{registry.ms}ms</span> : null}
+            {registry.ms ? <span className="font-mono text-label tabular-nums text-muted">{registry.ms}ms</span> : null}
           </>
         }
       />
@@ -35,7 +35,7 @@ export default function RegistryCard({ registry, onCopy }) {
         ) : (
           <>
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              <span className="font-mono text-subhead leading-none">{registry.name || t('registry.unnamed')}</span>
+              <span className="text-subhead leading-none">{registry.name || t('registry.unnamed')}</span>
               {registry.ipVersion ? <Chip>{registry.ipVersion.replace(/^v/i, 'IPv')}</Chip> : null}
               {registry.country ? <Chip>{registry.country}</Chip> : null}
             </div>

@@ -40,7 +40,7 @@ All GET, JSON; edge-cached for 60 s except `/api/ping`, `/api/ip` and `/api/heal
 | `/api/registry?ip=` | RIR, RDAP record, holders and abuse contacts |
 | `/api/routing?ip=` | Prefix, origin ASNs, authorisation and registration records, routing check verdict, neighbours, AS list hit |
 | `/api/dns?ip=` | PTR, resolver cross-check, forward confirmation, list hits |
-| `/api/threat?ip=` | Tor exit list hit and StopForumSpam record |
+| `/api/threat?ip=` | Tor exit list hit, StopForumSpam record and network type (VPN, proxy, Tor, hosting, mobile, residential) |
 | `/api/risk?ip=` | Compact geo, list flags and score, used by batch lookups |
 | `/api/resolve?domain=` | A / AAAA resolution |
 | `/api/asn?asn=` | AS holder, registry, announced prefixes, neighbours |
@@ -54,7 +54,8 @@ Bad input returns 400 (`invalid_ip`, `invalid_domain`, `invalid_asn`, `invalid_t
 - **Geo** — ipwho.is (1,000/day), ip.sb, geojs.io
 - **Registry** — IANA RDAP bootstrap, then the five RIR servers directly
 - **Routing** — BGPKIT v4 (anonymous, no quota)
-- **Lists** — Spamhaus DROP, ASN-DROP and FireHOL L1, fetched hourly and matched at the edge
+- **Lists** — Spamhaus DROP, DROPv6, ASN-DROP and FireHOL L1, fetched hourly and matched at the edge for both IPv4 and IPv6
+- **Network type** — proxycheck.io v3 and ip-api.com, both keyless and IPv4/IPv6 capable
 - **Reputation & probes** — Tor exit list, StopForumSpam, Globalping
 
 Every call runs inside Pages Functions; a failing upstream only marks its own card
@@ -69,7 +70,7 @@ Start at 100, `danger` costs 16 points and `warn` 7: A ≥ 90, B ≥ 75, C ≥ 5
 
 ## Limits
 
-- List matching covers IPv4 only; reserved addresses skip the global probe
+- List matching covers IPv4 via DROP and FireHOL L1 and IPv6 via DROPv6; reserved addresses skip the global probe
 - Unauthenticated measurements are capped at 250 per hour, 50 probes each
 - The 60 s edge cache returns the same payload for repeat lookups
 - Batch lookups cap at 40 addresses with 4 workers; snapshots are local, max 12

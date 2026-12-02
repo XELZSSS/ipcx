@@ -38,14 +38,15 @@ export default function EgressCard({ egress }) {
               <span className={`h-1 w-1 shrink-0 ${row.error ? 'bg-muted' : row.ip !== egress.baseline ? 'bg-warn' : 'bg-ok'}`} />
               <span className="w-20 shrink-0 text-body text-ink/85">{row.labelKey ? t(row.labelKey) : row.label}</span>
               <span className="ml-auto shrink-0 font-mono text-data tabular-nums">{row.error ? t('common.fail') : row.ip}</span>
-              <span className="w-11 shrink-0 text-right font-mono text-label tabular-nums text-muted">{row.ms != null ? `${row.ms}ms` : '--'}</span>
+              <span className="w-14 shrink-0 text-right font-mono text-meta tabular-nums text-muted">{row.ms != null ? `${row.ms}ms` : ''}</span>
             </li>
           ))}
         </ul>
-        <dl className="mt-2">
-          <Row label={t('field.baseEgress')} value={egress.baseline} />
-          <Row label={t('field.diverted')} value={diverted.join(' ')} tone={diverted.length ? 'warn' : undefined} />
-        </dl>
+        {diverted.length ? (
+          <dl className="mt-2">
+            <Row label={t('field.diverted')} value={diverted.join(' ')} tone="warn" />
+          </dl>
+        ) : null}
       </Body>
     </Panel>
   );
