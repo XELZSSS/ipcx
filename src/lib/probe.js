@@ -50,6 +50,7 @@ export async function probeWebRtc(selfIp) {
 }
 
 const readIp = (probe, body) => {
+  if (probe.format === 'text') return body.trim();
   const data = JSON.parse(body);
   return String(probe.field.split('.').reduce((value, key) => (value == null ? value : value[key]), data) ?? '');
 };

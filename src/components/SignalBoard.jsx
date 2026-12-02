@@ -1,13 +1,13 @@
 import { useT } from '../lib/lang.jsx';
 import { Body, Chip, Head, Panel, Skeleton, TONE_BAR, TONE_DOT, TONE_TEXT } from './ui.jsx';
 
-const scoreTone = (score) => (score >= 90 ? 'ok' : score >= 55 ? 'warn' : 'danger');
+const GRADE_TONE = { A: 'ok', B: 'warn', C: 'warn', D: 'danger', F: 'danger' };
 
 const GROUPS = [
-  { key: 'identity', ids: ['exit', 'country', 'asn', 'reserved'] },
+  { key: 'identity', ids: ['kind', 'reserved', 'country', 'asn'] },
   { key: 'routing', ids: ['rpki', 'asndrop', 'registry'] },
   { key: 'dns', ids: ['dns', 'fcrdns'] },
-  { key: 'threat', ids: ['tor', 'network', 'lists', 'sfs'] },
+  { key: 'threat', ids: ['tor', 'lists', 'sfs', 'network'] },
   { key: 'local', ids: ['egress', 'webrtc'] },
 ];
 
@@ -25,7 +25,7 @@ export default function SignalBoard({ signals, score }) {
     );
   }
 
-  const tone = scoreTone(score.score);
+  const tone = GRADE_TONE[score.grade] || 'warn';
   const byId = new Map(signals.map((signal) => [signal.id, signal]));
 
   return (
@@ -42,9 +42,11 @@ export default function SignalBoard({ signals, score }) {
       />
       <Body>
         <div className="flex gap-[2px]">
-          {signals.map((signal) => (
-            <span key={signal.id} className={`h-2 flex-1 ${TONE_BAR[signal.tone]}`} />
-          ))}
+          {signals
+            .filter((signal) => !signal.local)
+            .map((signal) => (
+              <span key={signal.id} className={`h-2 flex-1 ${TONE_BAR[signal.tone]}`} />
+            ))}
         </div>
 
         <div className="mt-3 space-y-2.5">
@@ -60,8 +62,15 @@ export default function SignalBoard({ signals, score }) {
                       <span className="flex min-w-0 items-center gap-1.5">
                         <span className={`h-1 w-1 shrink-0 ${TONE_DOT[signal.tone]}`} />
                         <span className="truncate text-body">{signal.title}</span>
+                        {signal.local ? <span className="shrink-0 text-label uppercase tracking-wider text-muted">{t('board.localOnly')}</span> : null}
+                        {signal.reason ? <span className="truncate text-label text-muted">{t(`kind.reason.${signal.reason}`)}</span> : null}
                       </span>
-                      <span className={`shrink-0 text-body font-medium ${TONE_TEXT[signal.tone]}`}>{signal.verdict}</span>
+                      <span className="flex shrink-0 items-baseline gap-2">
+                        <span className={`text-body font-medium ${TONE_TEXT[signal.tone]}`}>{signal.verdict}</span>
+                        <span className={`w-8 text-right font-mono text-label tabular-nums ${signal.local ? 'text-muted' : signal.delta < 0 ? 'text-danger' : signal.delta > 0 ? 'text-ok' : 'text-muted'}`}>
+                          {signal.local || signal.delta === 0 ? '0' : signal.delta > 0 ? `+${signal.delta}` : signal.delta}
+                        </span>
+                      </span>
                     </li>
                   ))}
                 </ul>

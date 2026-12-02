@@ -34,7 +34,7 @@ export function toMarkdown({ identity, signals, score, report, t }) {
     lines.push(`## ${t('report.lists')}`);
     lines.push('');
     report.lists.entries.forEach((entry) =>
-      lines.push(`- ${entry.label}: ${entry.error ? t('common.fail') : entry.hit ? entry.code || 'hit' : '-'}`),
+      lines.push(`- ${entry.label}: ${entry.error ? t('common.fail') : entry.hit ? entry.code || t('lists.listed.yes') : t('lists.listed.no')}`),
     );
     lines.push('');
   }

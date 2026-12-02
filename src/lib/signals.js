@@ -1,8 +1,11 @@
-import { SIGNAL_WEIGHT } from '../../shared/config.js';
-import { isReserved, regionName, uniqueValues } from '../../shared/format.js';
+import { regionName } from '../../shared/format.js';
+import { assess } from '../../shared/evidence.js';
+import { gradeOf, scoreOf, toneOf } from '../../shared/score.js';
+
+const UNSCORED = ['dns', 'fcrdns', 'egress', 'webrtc'];
 
 export function buildIdentity({ ip, domain, sources, registry, routing, locale }) {
-  const working = sources.filter((source) => !source.error);
+  const working = (sources || []).filter((source) => !source.error);
   const pick = (key) => working.map((source) => source[key]).find(Boolean) || '';
   const countryCode = String(pick('countryCode') || '').toUpperCase();
 
@@ -27,94 +30,43 @@ export function buildIdentity({ ip, domain, sources, registry, routing, locale }
   };
 }
 
-const OK = 'ok';
-const WARN = 'warn';
-const BAD = 'danger';
-const signal = (id, mood, verdict) => ({ id, title: `signal.${id}.title`, mood, verdict });
-
-const NETWORK_TONE = { tor: BAD, vpn: WARN, proxy: WARN, hosting: WARN, mobile: OK, residential: OK };
-
 export function buildSignals({ ip, sources, registry, routing, tor, dns, dnsCross, lists, sfs, webrtc, egress, network, t }) {
-  const working = sources.filter((source) => !source.error);
-  const exits = uniqueValues(working.map((source) => source.ip));
-  const countries = uniqueValues(working.map((source) => source.countryCode && source.countryCode.toUpperCase()));
-  const asns = uniqueValues(working.map((source) => source.asn));
-  const reserved = isReserved(ip) || working.some((source) => source.reserved);
-  const rpki = routing && !routing.error ? routing.rpki : null;
-  const listed = (lists?.entries || []).filter((entry) => entry.hit);
-  const failedLists = (lists?.entries || []).filter((entry) => entry.error);
-  const ptrs = dnsCross?.names || [];
-  const asndrop = routing && !routing.error ? routing.asndrop : null;
-
-  const rows = [
-    signal('tor', !tor || tor.error ? 'muted' : tor.state === 'exit' ? BAD : OK, !tor || tor.error ? 'pending' : tor.state === 'exit' ? 'hit' : 'clean'),
-    signal('reserved', reserved ? BAD : OK, reserved ? 'hit' : 'clean'),
-    signal(
-      'rpki',
-      !rpki || rpki.error ? 'muted' : rpki.status === 'valid' ? OK : rpki.status === 'invalid' ? BAD : WARN,
-      !rpki || rpki.error ? 'pending' : rpki.status === 'valid' ? 'valid' : rpki.status === 'invalid' ? 'invalid' : 'unknown',
-    ),
-    signal(
-      'asndrop',
-      !routing || routing.error ? 'muted' : asndrop ? BAD : OK,
-      !routing || routing.error ? 'pending' : asndrop ? 'hit' : 'clean',
-    ),
-    signal('exit', exits.length <= 1 ? OK : WARN, exits.length <= 1 ? 'same' : 'diff'),
-    signal('country', countries.length <= 1 ? OK : WARN, countries.length <= 1 ? 'same' : 'diff'),
-    signal('asn', asns.length <= 1 ? OK : WARN, asns.length <= 1 ? 'same' : 'diff'),
-    signal(
-      'dns',
-      !dns || dns.error ? 'muted' : dns.answers?.length ? OK : WARN,
-      !dns || dns.error ? 'pending' : dns.answers?.length ? 'hit' : 'clean',
-    ),
-    signal(
-      'fcrdns',
-      !dnsCross || !ptrs.length ? 'muted' : dnsCross.forward?.confirmed ? OK : WARN,
-      !dnsCross || !ptrs.length ? 'pending' : dnsCross.forward?.confirmed ? 'same' : 'diff',
-    ),
-    signal(
-      'lists',
-      !lists ? 'muted' : listed.length ? BAD : failedLists.length ? WARN : OK,
-      !lists ? 'pending' : listed.length ? 'hit' : failedLists.length ? 'unknown' : 'clean',
-    ),
-    signal(
-      'sfs',
-      !sfs || sfs.error ? 'muted' : sfs.appears ? BAD : OK,
-      !sfs || sfs.error ? 'pending' : sfs.appears ? 'hit' : 'clean',
-    ),
-    signal(
-      'webrtc',
-      !webrtc || webrtc.unsupported ? 'muted' : webrtc.leak ? BAD : OK,
-      !webrtc || webrtc.unsupported ? 'pending' : webrtc.leak ? 'hit' : 'clean',
-    ),
-    signal('network', NETWORK_TONE[network?.type] || (network && !network.error ? OK : 'muted'), network && !network.error ? `type.${network.type}` : 'pending'),
-    signal(
-      'egress',
-      !egress || egress.verdict === 'invalid' ? 'muted' : egress.verdict === 'split' ? WARN : OK,
-      !egress || egress.verdict === 'invalid' ? 'pending' : egress.verdict === 'split' ? 'diff' : 'same',
-    ),
-    signal(
-      'registry',
-      !registry || registry.error ? 'muted' : OK,
-      !registry || registry.error ? 'pending' : registry.handle ? 'valid' : 'unknown',
-    ),
+  const { findings } = assess({ ip, sources, registry, routing, tor, dns, dnsCross, lists, sfs, network });
+  const local = [
+    {
+      id: 'egress',
+      delta: 0,
+      verdict: !egress || egress.verdict === 'invalid' ? 'pending' : egress.verdict === 'split' ? 'diff' : 'same',
+    },
+    {
+      id: 'webrtc',
+      delta: 0,
+      verdict: !webrtc || webrtc.unsupported ? 'pending' : webrtc.leak ? 'yes' : 'no',
+    },
   ];
 
-  return rows.map((row) => ({
-    id: row.id,
-    title: t(row.title),
-    verdict: t(`signal.${row.verdict}`),
-    tone: row.mood,
+  return [...findings, ...local].map((finding) => ({
+    id: finding.id,
+    title: t(`signal.${finding.id}.title`),
+    verdict: t(finding.verdict.includes('.') ? finding.verdict : `signal.${finding.verdict}`),
+    tone: finding.delta !== 0 ? toneOf(finding.delta) : UNSCORED.includes(finding.id) || finding.verdict === 'pending' || finding.verdict === 'unknown' ? 'muted' : 'ok',
+    local: UNSCORED.includes(finding.id),
+    delta: finding.delta,
+    reason: finding.reason,
+    value: finding.verdict,
   }));
 }
 
-const DEDUCTION = { ...SIGNAL_WEIGHT, ok: 0, muted: 0 };
-
 export function scoreSignals(signals) {
-  const penalties = signals
-    .filter((signal) => DEDUCTION[signal.tone] > 0)
-    .map((signal) => ({ id: signal.id, title: signal.title, verdict: signal.verdict, tone: signal.tone, deduction: DEDUCTION[signal.tone] }));
-  const score = Math.max(0, 100 - penalties.reduce((total, item) => total + item.deduction, 0));
-  const grade = score >= 90 ? 'A' : score >= 75 ? 'B' : score >= 55 ? 'C' : score >= 35 ? 'D' : 'F';
-  return { score, grade, penalties };
+  const counted = signals.filter((signal) => !signal.local);
+  const score = scoreOf(counted);
+  const applied = counted.filter((signal) => signal.delta !== 0);
+  const penalties = applied
+    .filter((signal) => signal.delta < 0)
+    .map((signal) => ({ id: signal.id, title: signal.title, verdict: signal.verdict, tone: signal.tone, deduction: -signal.delta }));
+  const credits = applied
+    .filter((signal) => signal.delta > 0)
+    .map((signal) => ({ id: signal.id, title: signal.title, verdict: signal.verdict, credit: signal.delta }));
+  const kind = signals.find((signal) => signal.id === 'kind')?.value?.replace(/^kind\./, '') || 'unknown';
+  return { score, grade: gradeOf(score), penalties, credits, kind };
 }

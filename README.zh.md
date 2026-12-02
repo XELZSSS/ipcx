@@ -51,18 +51,18 @@ npm run deploy    # 发布到 Cloudflare Pages
 
 ## 数据源
 
-- **地理** — ipwho.is（1000/日）、ip.sb、geojs.io
+- **地理** — ip.sb、geojs.io
 - **注册** — IANA RDAP bootstrap 定位，直连五家 RIR
 - **路由** — BGPKIT v4（匿名、无配额）
 - **名单** — Spamhaus DROP、DROPv6、ASN-DROP、FireHOL L1，每小时拉取后在边缘本地匹配，IPv4 与 IPv6 同时覆盖
-- **网络类型** — proxycheck.io v3 与 ip-api.com，均免密钥、支持 IPv4/IPv6
+- **网络类型** — ip-api.com，免密钥、支持 IPv4/IPv6（45 次/分）
 - **信誉与探测** — Tor 出口列表、StopForumSpam、Globalping
 
 所有调用都在 Pages Functions 内完成，单个上游失败只标记自己的卡片
 
 ## 评分
 
-从 100 起算，`danger` 扣 16 分、`warn` 扣 7 分：A ≥ 90、B ≥ 75、C ≥ 55、D ≥ 35，其余 F，实现在 `src/lib/signals.js`
+从 100 起算，每项证据只做扣分，无问题即为 100，类型与威胁类扣分较重，RPKI 与多源一致性只做小幅调整，等级完全由分数决定：A ≥ 90、B ≥ 75、C ≥ 55、D ≥ 35，其余 F，权重在 `shared/score.js`，判定在 `shared/evidence.js`，前端与 `/api/risk` 共用同一套，反向解析与本机信号（出口、WebRTC）只展示不计分
 
 ## 部署
 

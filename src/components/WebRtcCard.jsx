@@ -25,7 +25,7 @@ export default function WebRtcCard({ webrtc }) {
         title={t('webrtc.title')}
         aside={
           <Chip tone={webrtc.unsupported ? 'muted' : webrtc.leak ? 'danger' : 'ok'}>
-            {webrtc.unsupported ? t('common.notSupported') : webrtc.leak ? t('signal.hit') : t('signal.clean')}
+            {webrtc.unsupported ? t('common.notSupported') : webrtc.leak ? t('signal.yes') : t('signal.no')}
           </Chip>
         }
       />

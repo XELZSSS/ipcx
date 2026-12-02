@@ -37,7 +37,7 @@ export default function AsnCard({ profile }) {
               <>
                 <Chip tone="accent">{profile.asn}</Chip>
                 <Chip tone={profile.announced ? 'muted' : 'warn'}>{profile.announced ? t('asn.announced') : t('asn.notAnnounced')}</Chip>
-                {profile.asndrop ? <Chip tone="danger">{t('signal.hit')}</Chip> : null}
+                {profile.asndrop ? <Chip tone="danger">{t('lists.asnLabel')} · {t('lists.listed.yes')}</Chip> : null}
                 <span className="font-mono text-label tabular-nums text-muted">{profile.ms}ms</span>
               </>
             }

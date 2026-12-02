@@ -51,18 +51,18 @@ Bad input returns 400 (`invalid_ip`, `invalid_domain`, `invalid_asn`, `invalid_t
 
 ## Sources
 
-- **Geo** — ipwho.is (1,000/day), ip.sb, geojs.io
+- **Geo** — ip.sb, geojs.io
 - **Registry** — IANA RDAP bootstrap, then the five RIR servers directly
 - **Routing** — BGPKIT v4 (anonymous, no quota)
 - **Lists** — Spamhaus DROP, DROPv6, ASN-DROP and FireHOL L1, fetched hourly and matched at the edge for both IPv4 and IPv6
-- **Network type** — proxycheck.io v3 and ip-api.com, both keyless and IPv4/IPv6 capable
+- **Network type** — ip-api.com, keyless and IPv4/IPv6 capable (45 req/min)
 - **Reputation & probes** — Tor exit list, StopForumSpam, Globalping
 
 Every call runs inside Pages Functions; a failing upstream only marks its own card
 
 ## Scoring
 
-Start at 100, `danger` costs 16 points and `warn` 7: A ≥ 90, B ≥ 75, C ≥ 55, D ≥ 35, F below, implemented in `src/lib/signals.js`
+Start at 100 and only subtract, a clean IP scores the full 100, kind and threat findings cost most while RPKI and source agreement only nudge the score, the grade follows the score alone: A ≥ 90, B ≥ 75, C ≥ 55, D ≥ 35, F below, weights live in `shared/score.js`, findings in `shared/evidence.js`, shared by the UI and `/api/risk`, PTR and local signals (egress, WebRTC) are shown but never score
 
 ## Deploy
 

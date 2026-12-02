@@ -9,54 +9,37 @@ const coords = (lat, lon) => {
 
 const SOURCES = [
   {
-    id: 'ipwho',
-    label: 'ipwho.is',
-    load: (ip) => json(`https://ipwho.is/${ip}`, { cacheTtl: 3600 }),
-    read: (data) => {
-      if (!data.success) throw new Error(data.message || 'lookup_failed');
-      return {
-        ip: data.ip,
-        countryCode: data.country_code,
-        countryName: data.country,
-        region: data.region,
-        city: data.city,
-        asn: data.connection?.asn ? `AS${data.connection.asn}` : '',
-        org: data.connection?.org || data.connection?.isp || '',
-        coords: coords(data.latitude, data.longitude),
-        timezone: data.timezone?.id || '',
-        hostname: '',
-      };
-    },
-  },
-  {
     id: 'ipsb',
     label: 'ip.sb',
     load: (ip) => json(`https://api.ip.sb/geoip/${ip}`, { cacheTtl: 3600 }),
-    read: (data) => ({
-      ip: data.ip,
-      countryCode: data.country_code,
-      countryName: data.country,
-      region: data.region,
-      city: data.city,
-      asn: data.asn ? `AS${data.asn}` : '',
-      org: data.asn_organization || data.organization || '',
-      coords: coords(data.latitude, data.longitude),
-      timezone: data.timezone || '',
-      hostname: '',
-    }),
-  },
-  {
-    id: 'geojs',
-    label: 'geojs.io',
-    load: (ip) => json(`https://get.geojs.io/v1/ip/geo/${ip}.json`, { cacheTtl: 3600 }),
     read: (data) => {
       if (!data.country_code) throw new Error('not_found');
       return {
         ip: data.ip,
         countryCode: data.country_code,
         countryName: data.country,
-        region: '',
-        city: '',
+        region: data.region,
+        city: data.city,
+        asn: data.asn ? `AS${data.asn}` : '',
+        org: data.asn_organization || data.organization || data.isp || '',
+        coords: coords(data.latitude, data.longitude),
+        timezone: data.timezone || '',
+        hostname: '',
+      };
+    },
+  },
+  {
+    id: 'geojs',
+    label: 'geojs.io',
+    load: (ip) => json(`https://get.geojs.io/v1/ip/geo/${ip}.json`, { cacheTtl: 3600 }),
+    read: (data) => {
+      if (!data.country_code && !data.asn) throw new Error('not_found');
+      return {
+        ip: data.ip,
+        countryCode: data.country_code,
+        countryName: data.country || '',
+        region: data.region || '',
+        city: data.city || '',
         asn: data.asn ? `AS${data.asn}` : '',
         org: stripAsn(data.organization) || data.organization_name || '',
         coords: coords(data.latitude, data.longitude),
@@ -89,5 +72,5 @@ export async function lookupPrimary(ip) {
       failure = error;
     }
   }
-  return { id: 'ipwho', label: 'ipwho.is', ms: elapsed(started), error: failure?.message || 'lookup_failed' };
+  return { id: 'ipsb', label: 'ip.sb', ms: elapsed(started), error: failure?.message || 'lookup_failed' };
 }

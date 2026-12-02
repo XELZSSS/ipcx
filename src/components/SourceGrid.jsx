@@ -43,7 +43,7 @@ export default function SourceGrid({ sources, onCopy }) {
                   <span className="text-danger">{t('common.fail')}</span>
                 ) : (
                   <button type="button" onClick={() => onCopy(row.ip)} className="truncate text-left text-ink transition-colors hover:text-accent">
-                    {row.ip}
+                    {row.ip || '--'}
                   </button>
                 )}
               </span>

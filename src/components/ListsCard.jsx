@@ -36,13 +36,13 @@ export default function ListsCard({ lists, asndrop }) {
               key={entry.id}
               label={entry.label}
               tone={entry.error ? 'muted' : entry.hit ? 'danger' : undefined}
-              value={entry.error ? t('common.fail') : entry.hit ? entry.code : ''}
+              value={entry.error ? t('common.fail') : entry.hit ? entry.code : t('lists.listed.no')}
             />
           ))}
           <Row
             label={t('lists.asnLabel')}
             tone={asndrop === true ? 'danger' : undefined}
-            value={asndrop === true ? t('signal.hit') : asndrop === false ? '' : t('common.fail')}
+            value={asndrop === true ? t('lists.listed.yes') : asndrop === false ? t('lists.listed.no') : t('common.fail')}
           />
         </dl>
       </Body>

@@ -25,7 +25,7 @@ export default function ResolveCard({ dns, onCopy }) {
         group={t('resolve.group')}
         title={t('resolve.title')}
         aside={
-          <Chip tone={tone}>{dns.error ? t('common.fail') : (dns.answers || []).length}</Chip>
+          <Chip tone={tone}>{dns.error ? t('common.fail') : t('resolve.count', { count: (dns.answers || []).length })}</Chip>
         }
       />
       <Body>

@@ -1,5 +1,3 @@
-export const SIGNAL_WEIGHT = { danger: 16, warn: 7 };
-
 export const EGRESS_PROBES = [
   {
     id: 'ipinfo',
@@ -9,11 +7,17 @@ export const EGRESS_PROBES = [
     field: 'ip',
   },
   {
-    id: 'ifconfig',
-    label: 'ifconfig.me',
-    url: 'https://ifconfig.me/all.json',
+    id: 'ipify',
+    label: 'ipify.org',
+    url: 'https://api64.ipify.org?format=json',
     format: 'json',
-    field: 'ip_addr',
+    field: 'ip',
+  },
+  {
+    id: 'icanhazip',
+    label: 'icanhazip.com',
+    url: 'https://icanhazip.com',
+    format: 'text',
   },
 ];
 

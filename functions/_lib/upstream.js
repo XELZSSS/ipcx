@@ -1,6 +1,6 @@
 const JSON_HEADERS = { accept: 'application/json' };
 const TEXT_HEADERS = { accept: 'text/plain' };
-const RETRY_STATUS = [408, 425, 500, 502, 503, 504, 520, 521, 522, 523, 524];
+const RETRY_STATUS = [408, 425, 500, 502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527];
 const RETRY_WINDOW = 9000;
 
 const cfCache = (ttl) => ({ cacheEverything: true, cacheTtlByStatus: { '200-299': ttl, '400-599': -1 } });
